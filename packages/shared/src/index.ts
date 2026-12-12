@@ -60,10 +60,41 @@ export interface SystemMetrics {
 }
 
 export interface ServiceInfo {
+  /** Nome técnico do serviço (Windows: Name; Linux: unidade sem sufixo .service). */
   name: string;
+  /** Nome de exibição/descrição. */
   description: string;
-  state: "running" | "stopped" | "unknown";
+  state: "running" | "stopped" | "failed" | "unknown";
+  startMode?: "automatic" | "manual" | "disabled" | "unknown";
+  pid?: number | null;
   demo?: boolean;
+}
+
+export type ServiceAction = "start" | "stop" | "restart" | "set-startup";
+
+export type ServiceStartupType = "automatic" | "manual" | "disabled";
+
+export interface ServiceControlRequest {
+  action: ServiceAction;
+  /** Obrigatório quando action === "set-startup". */
+  startupType?: ServiceStartupType;
+}
+
+export interface ServiceControlResult {
+  name: string;
+  action: ServiceAction;
+  state: ServiceInfo["state"];
+  startMode?: ServiceInfo["startMode"];
+  message: string;
+}
+
+export interface AuditEntry {
+  id: number;
+  actor: string;
+  action: string;
+  target: string;
+  details: string | null;
+  createdAt: string;
 }
 
 export type MediaKind = "movie" | "photo" | "music";

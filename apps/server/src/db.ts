@@ -16,6 +16,14 @@ db.exec(`
     value TEXT NOT NULL,
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
+  CREATE TABLE IF NOT EXISTS audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    actor TEXT NOT NULL,
+    action TEXT NOT NULL,
+    target TEXT NOT NULL,
+    details TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
 `);
 
 interface SettingRow {
@@ -50,4 +58,30 @@ export function getAllSettings(): Record<string, unknown> {
     }
   }
   return out;
+}
+
+interface AuditRow {
+  id: number;
+  actor: string;
+  action: string;
+  target: string;
+  details: string | null;
+  created_at: string;
+}
+
+/** Registra uma ação administrativa (sucesso ou tentativa). Ator "local" até existir auth (Etapa 5). */
+export function appendAudit(actor: string, action: string, target: string, details: string | null): void {
+  try {
+    db.prepare("INSERT INTO audit_log (actor, action, target, details) VALUES (?, ?, ?, ?)").run(actor, action, target, details);
+  } catch {
+    // auditoria nunca derruba a operação principal
+  }
+}
+
+export function listAudit(limit = 50): import("@zkshared").AuditEntry[] {
+  const safe = Math.max(1, Math.min(200, Math.floor(limit) || 50));
+  const rows = db
+    .prepare("SELECT id, actor, action, target, details, created_at FROM audit_log ORDER BY id DESC LIMIT ?")
+    .all(safe) as unknown as AuditRow[];
+  return rows.map((r) => ({ id: r.id, actor: r.actor, action: r.action, target: r.target, details: r.details, createdAt: r.created_at }));
 }

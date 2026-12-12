@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import type { IconName } from "../components/icons";
+import { ServiceManager } from "../apps/ServiceManager";
 
 /**
  * REGISTRY DE APPS — fonte única da verdade da navegação.
@@ -72,6 +73,19 @@ export const APP_MANIFESTS: AppManifest[] = [
     status: "planned",
     etapa: "3",
     plannedFeatures: ["Histórico em gráficos (CPU, RAM, rede)", "Sensores térmicos por zona (big/mid/gpu…)", "Serviços systemd e alertas de temperatura"],
+  },
+  {
+    id: "services",
+    label: "Serviços",
+    description: "Serviços reais do sistema: iniciar, parar, reiniciar e inicialização automática — com auditoria.",
+    icon: "server",
+    accent: ["#f87171", "#fbbf24"],
+    group: "Sistema",
+    apiModule: "system",
+    status: "ready",
+    etapa: "3",
+    plannedFeatures: [],
+    component: ServiceManager,
   },
   {
     id: "settings",

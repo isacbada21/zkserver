@@ -1,8 +1,17 @@
 import fs from "node:fs";
 import os from "node:os";
 import { execFile, execFileSync } from "node:child_process";
-import type { BatteryInfo, DiskInfo, ServiceInfo, SystemMetrics } from "@zkshared";
-import type { SystemProvider } from "./types.js";
+import type {
+  BatteryInfo,
+  DiskInfo,
+  ServiceAction,
+  ServiceControlResult,
+  ServiceInfo,
+  ServiceStartupType,
+  SystemMetrics,
+} from "@zkshared";
+import { ServiceControlError, type SystemProvider } from "./types.js";
+import { assertServiceControllable } from "../core/services-control.js";
 
 /**
  * Provider Windows REAL (Ciclo 1) — sem dependências novas:
@@ -83,6 +92,50 @@ export function diskPercent(used: number | null, total: number | null): number |
   return (used / total) * 100;
 }
 
+const WIN32_SERVICES_PS =
+  "$s=@(Get-CimInstance Win32_Service -ErrorAction Stop | Select-Object Name,DisplayName,State,StartMode,ProcessId); " +
+  "ConvertTo-Json -InputObject $s -Compress -Depth 3";
+
+/** Mapeia a saída JSON do CIM (Win32_Service) para o contrato padronizado. */
+export function parseWin32Services(jsonText: string): ServiceInfo[] {
+  const parsed: unknown = JSON.parse(jsonText.replace(/^﻿/, ""));
+  const rows = (Array.isArray(parsed) ? parsed : [parsed]) as Array<Record<string, unknown>>;
+  const stateMap: Record<string, ServiceInfo["state"]> = { Running: "running", Stopped: "stopped" };
+  const startMap: Record<string, NonNullable<ServiceInfo["startMode"]>> = {
+    Auto: "automatic",
+    Manual: "manual",
+    Disabled: "disabled",
+  };
+  const out: ServiceInfo[] = [];
+  for (const r of rows) {
+    if (typeof r.Name !== "string" || r.Name.length === 0) continue;
+    const pidRaw = Number(r.ProcessId);
+    out.push({
+      name: r.Name,
+      description: typeof r.DisplayName === "string" && r.DisplayName ? r.DisplayName : r.Name,
+      state: stateMap[String(r.State ?? "")] ?? "unknown",
+      startMode: startMap[String(r.StartMode ?? "")] ?? "unknown",
+      pid: Number.isFinite(pidRaw) && pidRaw > 0 ? Math.round(pidRaw) : null,
+    });
+  }
+  return out;
+}
+
+/** Classifica o erro do SCM/PowerShell (EN+PT) para mapear o status HTTP correto. */
+export function serviceErrorKind(detail: string): "permission" | "not-found" | "generic" {
+  if (/access is denied|access denied|acesso negado|administrator|administrador|elevat|permission|permiss|poss.vel (abrir|iniciar|interromper|configurar)|cannot open/i.test(detail)) {
+    return "permission";
+  }
+  if (/not found|does not exist|no such|n.o foi encontrado|n.o existe/i.test(detail)) return "not-found";
+  return "generic";
+}
+
+function errorDetail(err: unknown): string {
+  const e = err as { stdout?: unknown; stderr?: unknown; message?: string };
+  const text = [e?.stdout, e?.stderr].filter(Boolean).map(String).join("\n").trim();
+  return (text || e?.message || "erro desconhecido").split(/\r?\n/).filter(Boolean).slice(0, 3).join(" | ").slice(0, 400);
+}
+
 const BATTERY_PS =
   '$b = Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue | Select-Object -First 1; ' +
   'if ($b) { Write-Output "$($b.EstimatedChargeRemaining)|$($b.BatteryStatus)" }';
@@ -96,6 +149,7 @@ export class WindowsProvider implements SystemProvider {
   private batteryCache: BatteryInfo | null = null;
   private batteryCheckedAt = 0;
   private batteryRefreshInFlight = false;
+  private servicesCache: { at: number; list: ServiceInfo[] } | null = null;
 
   getMetrics(): SystemMetrics {
     const totalMem = os.totalmem();
@@ -136,9 +190,88 @@ export class WindowsProvider implements SystemProvider {
     };
   }
 
-  /** Ciclo 2 implementa a leitura real de serviços; aqui, honestamente vazio. */
-  listServices(): ServiceInfo[] {
-    return [];
+  /** Serviços reais via CIM (cache de 15s — a consulta leva ~1-3s). */
+  listServices(force = false): ServiceInfo[] {
+    if (!force && this.servicesCache && Date.now() - this.servicesCache.at < 15_000) {
+      return this.servicesCache.list;
+    }
+    try {
+      const out = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", WIN32_SERVICES_PS], {
+        encoding: "utf8",
+        timeout: 15000,
+        windowsHide: true,
+      });
+      const list = parseWin32Services(out);
+      this.servicesCache = { at: Date.now(), list };
+      return list;
+    } catch {
+      return this.servicesCache?.list ?? [];
+    }
+  }
+
+  controlService(rawName: string, action: ServiceAction, startupType?: ServiceStartupType): ServiceControlResult {
+    const name = assertServiceControllable(this.source, rawName, action);
+    const found = this.listServices(true).find((s) => s.name.toLowerCase() === name.toLowerCase());
+    if (!found) throw new ServiceControlError(404, `Serviço não encontrado: "${name}"`);
+
+    const verbs: Record<ServiceAction, string> = {
+      start: "iniciar",
+      stop: "parar",
+      restart: "reiniciar",
+      "set-startup": "alterar a inicialização de",
+    };
+    let script: string;
+    const env: NodeJS.ProcessEnv = { ...process.env, ZK_SVC_NAME: found.name };
+    switch (action) {
+      case "start":
+        script = "Start-Service -Name $env:ZK_SVC_NAME -ErrorAction Stop";
+        break;
+      case "stop":
+        script = "Stop-Service -Name $env:ZK_SVC_NAME -Force -ErrorAction Stop";
+        break;
+      case "restart":
+        script = "Restart-Service -Name $env:ZK_SVC_NAME -Force -ErrorAction Stop";
+        break;
+      case "set-startup": {
+        const map: Record<ServiceStartupType, string> = { automatic: "Automatic", manual: "Manual", disabled: "Disabled" };
+        if (!startupType || !(startupType in map)) {
+          throw new ServiceControlError(400, "startupType deve ser automatic, manual ou disabled");
+        }
+        env.ZK_SVC_STARTUP = map[startupType];
+        script = "Set-Service -Name $env:ZK_SVC_NAME -StartupType $env:ZK_SVC_STARTUP -ErrorAction Stop";
+        break;
+      }
+    }
+
+    try {
+      execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
+        encoding: "utf8",
+        timeout: 30000,
+        windowsHide: true,
+        env,
+      });
+    } catch (err) {
+      const detail = errorDetail(err);
+      const kind = serviceErrorKind(detail);
+      if (kind === "permission") {
+        throw new ServiceControlError(
+          403,
+          `Permissão negada ao ${verbs[action]} "${found.name}". Rode o ZKSERVER como administrador para controlar serviços do Windows.`,
+        );
+      }
+      if (kind === "not-found") throw new ServiceControlError(404, `Serviço não encontrado: "${name}".`);
+      throw new ServiceControlError(500, `Falha ao ${verbs[action]} "${found.name}": ${detail}`);
+    }
+
+    this.servicesCache = null;
+    const after = this.listServices(true).find((s) => s.name.toLowerCase() === found.name.toLowerCase());
+    const messages: Record<ServiceAction, string> = {
+      start: `Serviço "${found.name}" iniciado.`,
+      stop: `Serviço "${found.name}" parado.`,
+      restart: `Serviço "${found.name}" reiniciado.`,
+      "set-startup": `Inicialização de "${found.name}" definida como ${startupType}.`,
+    };
+    return { name: found.name, action, state: after?.state ?? "unknown", startMode: after?.startMode, message: messages[action] };
   }
 
   private readDisks(): DiskInfo[] {

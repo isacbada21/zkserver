@@ -1,5 +1,5 @@
 import type { ServiceInfo, SystemMetrics } from "@zkshared";
-import type { SystemProvider } from "./types.js";
+import { ServiceControlError, type SystemProvider } from "./types.js";
 
 const GB = 1024 ** 3;
 
@@ -60,6 +60,10 @@ export class MockProvider implements SystemProvider {
       uptimeSec: Math.floor(3 * 86400 + 7 * 3600 + t),
       battery: { percent: 78, charging: true, status: "Carregando (demo)" },
     };
+  }
+
+  controlService(): never {
+    throw new ServiceControlError(501, "O provedor mock não controla serviços — use ZK_PLATFORM=windows|linux para dados reais.");
   }
 
   listServices(): ServiceInfo[] {

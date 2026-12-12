@@ -1,4 +1,12 @@
-import type { AppModuleInfo, MetricSource, ServiceInfo, SystemMetrics } from "@zkshared";
+import type {
+  AppModuleInfo,
+  MetricSource,
+  ServiceAction,
+  ServiceControlResult,
+  ServiceInfo,
+  ServiceStartupType,
+  SystemMetrics,
+} from "@zkshared";
 
 /** Cliente da API REST. Em dev, o Vite faz proxy de /api para :3001. */
 
@@ -42,6 +50,11 @@ export const api = {
   health: () => request<{ status: string; platform: MetricSource }>("/api/health"),
   metrics: () => request<MetricsResponse>("/api/system/metrics"),
   services: () => request<ServicesResponse>("/api/system/services"),
+  controlService: (name: string, body: { action: ServiceAction; startupType?: ServiceStartupType }) =>
+    request<ServiceControlResult>(`/api/system/services/${encodeURIComponent(name)}/actions`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
   apps: () => request<AppsResponse>("/api/apps"),
   settings: () => request<SettingsResponse>("/api/settings"),
   saveSetting: (key: string, value: unknown) =>

@@ -169,3 +169,40 @@
   .bottom-nav button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 2px; border-radius: 14px; font-size: 10px; font-weight: 650; color: var(--muted); }
   .bottom-nav button.active { color: var(--text); background: linear-gradient(120deg, color-mix(in srgb, var(--a1) 25%, transparent), color-mix(in srgb, var(--a2) 16%, transparent)); }
 }
+
+/* ---------- Service Manager ---------- */
+
+.dot.failed { background: var(--danger); box-shadow: 0 0 8px color-mix(in srgb, var(--danger) 60%, transparent); }
+
+.svc-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 16px; }
+.svc-search {
+  flex: 1 1 260px; padding: 11px 16px; border-radius: 99px;
+  background: var(--panel); border: 1px solid var(--border); color: var(--text);
+  font-size: 14px; outline: none;
+}
+.svc-search:focus { border-color: var(--a1); }
+.svc-filters { display: flex; gap: 6px; padding: 5px; border-radius: 99px; background: var(--panel); border: 1px solid var(--border); }
+.svc-filters button { padding: 7px 14px; border-radius: 99px; font-size: 12.5px; font-weight: 650; color: var(--muted); }
+.svc-filters button.active { background: linear-gradient(120deg, color-mix(in srgb, var(--a1) 28%, transparent), color-mix(in srgb, var(--a2) 18%, transparent)); color: var(--text); }
+
+.svc-table-wrap { border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); overflow-x: auto; backdrop-filter: blur(14px); }
+.svc-table { width: 100%; border-collapse: collapse; min-width: 760px; }
+.svc-table thead th {
+  text-align: left; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--faint); padding: 13px 16px; border-bottom: 1px solid var(--border);
+}
+.svc-table tbody td { padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,.05); font-size: 13.5px; vertical-align: middle; }
+.svc-table tbody tr:last-child td { border-bottom: none; }
+.svc-table tbody tr:hover td { background: rgba(255,255,255,.025); }
+.svc-name { font-weight: 650; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13px; }
+.svc-desc { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.svc-state { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; white-space: nowrap; }
+.svc-actions { display: flex; gap: 7px; flex-wrap: wrap; }
+.svc-table .btn.sm { padding: 7px 13px; font-size: 12px; }
+.svc-table .btn:disabled { opacity: .38; cursor: not-allowed; transform: none; }
+.svc-startup { display: flex; gap: 8px; align-items: center; }
+.svc-startup select {
+  padding: 7px 10px; border-radius: 9px; background: rgba(255,255,255,.06);
+  border: 1px solid var(--border); color: var(--text); font-size: 12.5px; outline: none;
+}
+.svc-startup select:disabled { opacity: .45; }

@@ -1,8 +1,16 @@
 import fs from "node:fs";
 import os from "node:os";
 import { execFileSync } from "node:child_process";
-import type { ServiceInfo, SystemMetrics, TempReading } from "@zkshared";
-import type { SystemProvider } from "./types.js";
+import type {
+  ServiceAction,
+  ServiceControlResult,
+  ServiceInfo,
+  ServiceStartupType,
+  SystemMetrics,
+  TempReading,
+} from "@zkshared";
+import { ServiceControlError, type SystemProvider } from "./types.js";
+import { assertServiceControllable } from "../core/services-control.js";
 
 /**
  * Provider Linux real (Arch Linux ARM no S21+ e qualquer distro).
@@ -44,26 +52,73 @@ export class LinuxProvider implements SystemProvider {
 
   listServices(): ServiceInfo[] {
     try {
-      const out = execFileSync("systemctl", ["list-units", "--type=service", "--state=running,failed", "--no-legend", "--plain", "--no-pager"], {
-        encoding: "utf8",
-        timeout: 3000,
-      });
-      return out
-        .split("\n")
-        .map((l) => l.trim())
-        .filter(Boolean)
-        .slice(0, 40)
-        .map((line) => {
-          const parts = line.split(/\s+/);
-          const unit = parts[0] ?? "unknown";
-          return {
-            name: unit.replace(/\.service$/, ""),
-            description: parts.slice(4).join(" ") || unit,
-            state: line.startsWith("●") ? "stopped" : "running",
-          } satisfies ServiceInfo;
-        });
+      const out = execFileSync(
+        "systemctl",
+        ["show", "--all", "--type=service", "--property=Id,Description,ActiveState,SubState,UnitFileState,MainPID"],
+        { encoding: "utf8", timeout: 5000 },
+      );
+      return parseSystemctlShow(out);
     } catch {
       return [];
+    }
+  }
+
+  controlService(rawName: string, action: ServiceAction, startupType?: ServiceStartupType): ServiceControlResult {
+    const name = assertServiceControllable(this.source, rawName, action);
+    const unit = name.endsWith(".service") ? name : `${name}.service`;
+    const found = this.listServices().find((s) => `${s.name}.service` === unit);
+    if (!found) throw new ServiceControlError(404, `Serviço não encontrado: "${name}"`);
+
+    let argv: string[];
+    switch (action) {
+      case "start":
+      case "stop":
+      case "restart":
+        argv = [action, unit];
+        break;
+      case "set-startup":
+        if (startupType === "automatic") argv = ["enable", unit];
+        else if (startupType === "disabled") argv = ["disable", unit];
+        else throw new ServiceControlError(400, "No systemd use automatic ou disabled para inicialização");
+        break;
+    }
+
+    try {
+      execFileSync("systemctl", argv, { encoding: "utf8", timeout: 30000 });
+    } catch (err) {
+      const detail = errorDetail(err);
+      if (/not authorized|interactive authentication|access denied|permission|polkit/i.test(detail)) {
+        throw new ServiceControlError(
+          403,
+          `Permissão negada ao ${action} "${found.name}": o systemd exige privilégio (sudo/polkit). Rode o ZKSERVER como root ou ajuste o polkit.`,
+        );
+      }
+      if (/not found|no such|does not exist|invalid unit/i.test(detail)) {
+        throw new ServiceControlError(404, `Serviço não encontrado: "${name}".`);
+      }
+      throw new ServiceControlError(500, `Falha ao ${action} "${found.name}": ${detail}`);
+    }
+
+    const after = this.showOne(unit);
+    const messages: Record<ServiceAction, string> = {
+      start: `Serviço "${found.name}" iniciado.`,
+      stop: `Serviço "${found.name}" parado.`,
+      restart: `Serviço "${found.name}" reiniciado.`,
+      "set-startup": `Inicialização de "${found.name}" definida como ${startupType}.`,
+    };
+    return { name: found.name, action, state: after?.state ?? "unknown", startMode: after?.startMode, message: messages[action] };
+  }
+
+  private showOne(unit: string): ServiceInfo | undefined {
+    try {
+      const out = execFileSync(
+        "systemctl",
+        ["show", unit, "--property=Id,Description,ActiveState,SubState,UnitFileState,MainPID"],
+        { encoding: "utf8", timeout: 5000 },
+      );
+      return parseSystemctlShow(out)[0];
+    } catch {
+      return undefined;
     }
   }
 
@@ -110,6 +165,42 @@ export class LinuxProvider implements SystemProvider {
   }
   private prevNetByName = new Map<string, { rx: number; tx: number }>();
   private prevNetAt = 0;
+}
+
+/** Parseia `systemctl show --property=...`: blocos separados por linha em branco, chave=valor. */
+export function parseSystemctlShow(output: string): ServiceInfo[] {
+  const out: ServiceInfo[] = [];
+  for (const block of output.split(/\r?\n\r?\n/)) {
+    const props = new Map<string, string>();
+    for (const line of block.split(/\r?\n/)) {
+      const idx = line.indexOf("=");
+      if (idx > 0) props.set(line.slice(0, idx).trim(), line.slice(idx + 1).trim());
+    }
+    const id = props.get("Id") ?? "";
+    if (!id.endsWith(".service")) continue;
+    const name = id.replace(/\.service$/, "");
+    const active = props.get("ActiveState") ?? "";
+    const sub = props.get("SubState") ?? "";
+    const state: ServiceInfo["state"] =
+      active === "active" ? (sub === "failed" ? "failed" : "running") : active === "failed" ? "failed" : active === "inactive" ? "stopped" : "unknown";
+    const ufs = props.get("UnitFileState") ?? "";
+    const startMode: NonNullable<ServiceInfo["startMode"]> = ufs === "enabled" ? "automatic" : ufs === "disabled" || ufs === "masked" ? "disabled" : "unknown";
+    const pidRaw = Number(props.get("MainPID"));
+    out.push({
+      name,
+      description: props.get("Description") || name,
+      state,
+      startMode,
+      pid: Number.isFinite(pidRaw) && pidRaw > 0 ? Math.round(pidRaw) : null,
+    });
+  }
+  return out;
+}
+
+function errorDetail(err: unknown): string {
+  const e = err as { stdout?: unknown; stderr?: unknown; message?: string };
+  const text = [e?.stdout, e?.stderr].filter(Boolean).map(String).join("\n").trim();
+  return (text || e?.message || "erro desconhecido").split(/\r?\n/).filter(Boolean).slice(0, 3).join(" | ").slice(0, 400);
 }
 
 function readFile(p: string): string {

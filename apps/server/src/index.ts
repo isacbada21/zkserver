@@ -8,6 +8,7 @@ import { MetricsCollector } from "./core/metrics.js";
 import { systemRoutes } from "./modules/system.js";
 import { appsRoutes } from "./modules/apps.js";
 import { settingsRoutes } from "./modules/settings.js";
+import { servicesRoutes } from "./modules/services.js";
 
 async function main(): Promise<void> {
   const provider = getProvider();
@@ -24,6 +25,7 @@ async function main(): Promise<void> {
   await app.register(systemRoutes, { provider, collector });
   await app.register(appsRoutes);
   await app.register(settingsRoutes);
+  await app.register(servicesRoutes, { provider });
 
   const staticEnabled = serveStaticEnabled() && fs.existsSync(`${config.webDistDir}/index.html`);
   if (staticEnabled) {
