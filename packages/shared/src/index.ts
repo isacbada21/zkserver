@@ -138,10 +138,32 @@ export interface ApplicationRecord {
   autoStart: boolean;
   restartPolicy: RestartPolicy;
   config: Record<string, unknown>;
-  /** Fase 1 sempre "registered"; estados de execução são da Fase 2. */
-  state: "registered";
+  /** Fase 1: "registered". Fase 2: estado derivado do supervisor em memória. */
+  state: "registered" | "running" | "stopped" | "failed";
+  runtime?: ApplicationRuntime;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ApplicationRuntime {
+  state: "registered" | "running" | "stopped" | "failed";
+  pid: number | null;
+  startedAt: string | null;
+  lastExitCode: number | null;
+  lastExitSignal: string | null;
+  lastExitAt: string | null;
+}
+
+export interface ApplicationActionResult {
+  application: ApplicationRecord;
+  pid: number | null;
+  message: string;
+}
+
+export interface ApplicationLogLine {
+  at: string;
+  stream: "stdout" | "stderr" | "system";
+  text: string;
 }
 
 export interface ApplicationInput {

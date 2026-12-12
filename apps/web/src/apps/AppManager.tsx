@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type {
+  ApplicationLogLine,
   ApplicationRecord,
   ApplicationTechnology,
   RestartPolicy,
@@ -139,6 +140,51 @@ function ApplicationsTab() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [logsForId, setLogsForId] = useState<number | null>(null);
+  const [appLogs, setAppLogs] = useState<ApplicationLogLine[]>([]);
+  const [logsLoading, setLogsLoading] = useState(false);
+
+  async function loadLogs(id: number) {
+    setLogsLoading(true);
+    try {
+      const r = await apiClient.applicationLogs(id, 200);
+      setAppLogs(r.logs);
+    } catch (e) {
+      setBanner({ ok: false, text: e instanceof Error ? e.message : "falha ao ler logs" });
+    } finally {
+      setLogsLoading(false);
+    }
+  }
+
+  async function runAction(a: ApplicationRecord, action: "start" | "stop" | "restart") {
+    setBusyAction(`${a.id}:${action}`);
+    setBanner(null);
+    try {
+      const r =
+        action === "start"
+          ? await apiClient.startApplication(a.id)
+          : action === "stop"
+            ? await apiClient.stopApplication(a.id)
+            : await apiClient.restartApplication(a.id);
+      setBanner({ ok: true, text: r.message });
+      await load();
+      if (logsForId === a.id) await loadLogs(a.id);
+    } catch (e) {
+      setBanner({ ok: false, text: e instanceof Error ? e.message : "falha na ação" });
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  function toggleLogs(a: ApplicationRecord) {
+    if (logsForId === a.id) {
+      setLogsForId(null);
+      return;
+    }
+    setLogsForId(a.id);
+    void loadLogs(a.id);
+  }
 
   async function load() {
     setLoading(true);
@@ -304,8 +350,8 @@ function ApplicationsTab() {
             ) : null}
           </div>
           <p className="widget-sub" style={{ marginBottom: 0 }}>
-            Fase 1 registra apenas — executar/parar/monitorar chega na Fase 2, via executor controlado. O comando é
-            validado (sem metacaracteres de shell) mas não é executado aqui.
+            Execução controlada (Fase 2): iniciar/parar/reiniciar pelos botões do card — sem shell, com PID, logs ao
+            vivo e auditoria. O comando cadastrado é validado e executado via argv, nunca como texto de shell.
           </p>
         </form>
       </Card>
@@ -329,7 +375,16 @@ function ApplicationsTab() {
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }}>
                 <b>{a.name}</b>
                 <Badge tone="accent">{APPLICATION_TECHNOLOGY_LABELS[a.technology]}</Badge>
-                <Badge>registrado</Badge>
+                {a.state === "running" ? (
+                  <Badge tone="ok">em execução</Badge>
+                ) : a.state === "failed" ? (
+                  <Badge tone="warn">falhou</Badge>
+                ) : a.state === "stopped" ? (
+                  <Badge>parado</Badge>
+                ) : (
+                  <Badge>registrado</Badge>
+                )}
+                {a.runtime?.pid ? <Badge>{`PID ${a.runtime.pid}`}</Badge> : null}
                 {a.version ? <Badge>{a.version}</Badge> : null}
               </div>
               {a.description ? <p className="widget-sub" style={{ marginTop: 0 }}>{a.description}</p> : null}
@@ -338,8 +393,22 @@ function ApplicationsTab() {
                 {a.executable ? <span>cmd: <code>{a.executable}{a.args.length ? ` ${a.args.join(" ")}` : ""}</code></span> : <span>cmd: —</span>}
                 <span>auto-start: {a.autoStart ? "sim" : "não"} · restart: {a.restartPolicy}</span>
                 {a.dependencies.length ? <span>deps: {a.dependencies.join(", ")}</span> : null}
+                {a.runtime?.startedAt ? <span>iniciada: {a.runtime.startedAt}</span> : null}
+                {a.runtime?.lastExitAt ? <span>última saída: {a.runtime.lastExitAt} (code={a.runtime.lastExitCode ?? "?"}{a.runtime.lastExitSignal ? ` signal=${a.runtime.lastExitSignal}` : ""})</span> : null}
               </div>
               <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap", alignItems: "center" }}>
+                <button className="btn sm primary" disabled={a.state === "running" || busyAction !== null} onClick={() => void runAction(a, "start")}>
+                  {busyAction === `${a.id}:start` ? "Iniciando…" : "Iniciar"}
+                </button>
+                <button className="btn sm" disabled={a.state !== "running" || busyAction !== null} onClick={() => void runAction(a, "stop")}>
+                  {busyAction === `${a.id}:stop` ? "Parando…" : "Parar"}
+                </button>
+                <button className="btn sm" disabled={busyAction !== null} onClick={() => void runAction(a, "restart")}>
+                  {busyAction === `${a.id}:restart` ? "Reiniciando…" : "Reiniciar"}
+                </button>
+                <button className="btn sm" onClick={() => toggleLogs(a)}>
+                  {logsForId === a.id ? "Ocultar logs" : "Logs"}
+                </button>
                 <button className="btn sm" onClick={() => startEdit(a)}>Editar</button>
                 {confirmDeleteId === a.id ? (
                   <>
@@ -351,6 +420,21 @@ function ApplicationsTab() {
                   <button className="btn sm" onClick={() => setConfirmDeleteId(a.id)}>Remover</button>
                 )}
               </div>
+              {logsForId === a.id ? (
+                <div style={{ marginTop: 12 }}>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>
+                    <b style={{ fontSize: 13 }}>Logs</b>
+                    <button className="btn sm" disabled={logsLoading} onClick={() => void loadLogs(a.id)}>
+                      {logsLoading ? "Lendo…" : "Atualizar logs"}
+                    </button>
+                  </div>
+                  <pre className="am-logs">
+                    {appLogs.length === 0
+                      ? "Nenhuma linha capturada ainda."
+                      : appLogs.map((l, i) => `[${l.at}] ${l.stream}: ${l.text}`).join("\n")}
+                  </pre>
+                </div>
+              ) : null}
             </Card>
           ))}
         </div>

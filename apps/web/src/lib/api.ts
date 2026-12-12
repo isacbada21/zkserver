@@ -1,6 +1,8 @@
 import type {
   AppModuleInfo,
   ApplicationInput,
+  ApplicationActionResult,
+  ApplicationLogLine,
   ApplicationRecord,
   ApplicationTechnology,
   ApplySettingResult,
@@ -97,6 +99,14 @@ export const api = {
       method: "DELETE",
       body: JSON.stringify({ confirm: true }),
     }),
+  startApplication: (id: number) =>
+    request<ApplicationActionResult>(`/api/applications/${id}/start`, { method: "POST" }),
+  stopApplication: (id: number) =>
+    request<ApplicationActionResult>(`/api/applications/${id}/stop`, { method: "POST" }),
+  restartApplication: (id: number) =>
+    request<ApplicationActionResult>(`/api/applications/${id}/restart`, { method: "POST" }),
+  applicationLogs: (id: number, lines = 200) =>
+    request<{ logs: ApplicationLogLine[] }>(`/api/applications/${id}/logs?lines=${lines}`),
   runtimes: (refresh = false) =>
     request<{ runtimes: RuntimeInfo[] }>(refresh ? "/api/runtimes?refresh=1" : "/api/runtimes"),
   capabilities: () => request<CapabilitiesResponse>("/api/system/capabilities"),

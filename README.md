@@ -40,7 +40,8 @@ No Windows as métricas são **simuladas** e a UI mostra o selo
       inicialização), guarda de críticos e auditoria
 - [x] **Application Manager (Fase 1)** — cadastro/persistência de aplicações em
       SQLite + detecção somente-leitura de runtimes (Node/Python/Java/Git/Docker/
-      adb/scrcpy/Waydroid). Execução de apps é a Fase 2; ambientes/Android, Fases 4–5
+      adb/scrcpy/Waydroid). Execução controlada entregue (Fase 2: supervisor com
+      PID/logs/iniciar/parar/reiniciar); ambientes/Android, Fases 4–5
 - [x] **System Configuration Engine + Centro de Configurações** — descoberta de
       capacidades do host (13 categorias/31 configs), validação, aplicação controlada
       com histórico e restauração; intervalo de coleta é a 1ª config mutável real

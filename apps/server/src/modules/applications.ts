@@ -4,6 +4,7 @@ import type { ApplicationRecord } from "@zkshared";
 import { appendAudit, db } from "../db.js";
 import { config } from "../config.js";
 import { validateApplicationInput } from "../core/application-validation.js";
+import { AppRunnerError, appRunner, withRuntime } from "../core/app-runner.js";
 
 /**
  * Application Manager — Fase 1: cadastro e persistência (SQLite).
@@ -81,7 +82,7 @@ export async function applicationsRoutes(app: FastifyInstance): Promise<void> {
 
   app.get("/api/applications", async () => {
     const rows = db.prepare("SELECT * FROM applications ORDER BY name COLLATE NOCASE").all() as unknown as AppRow[];
-    return { applications: rows.map(toRecord) };
+    return { applications: rows.map(toRecord).map(withRuntime) };
   });
 
   app.post<{ Body: unknown }>("/api/applications", async (req, reply) => {
@@ -105,7 +106,7 @@ export async function applicationsRoutes(app: FastifyInstance): Promise<void> {
       );
     const created = getById(Number(info.lastInsertRowid));
     appendAudit("local", "application.create", v.name, `technology=${v.technology} workingDir=${v.workingDir}`);
-    return reply.code(201).send({ application: created });
+    return reply.code(201).send({ application: created ? withRuntime(created) : created });
   });
 
   app.get<{ Params: { id: string } }>("/api/applications/:id", async (req, reply) => {
@@ -113,7 +114,7 @@ export async function applicationsRoutes(app: FastifyInstance): Promise<void> {
     if (id === null) return reply.code(400).send({ error: "id inválido" });
     const found = getById(id);
     if (!found) return reply.code(404).send({ error: "aplicação não encontrada" });
-    return { application: found };
+    return { application: withRuntime(found) };
   });
 
   app.patch<{ Params: { id: string }; Body: unknown }>("/api/applications/:id", async (req, reply) => {
@@ -143,7 +144,68 @@ export async function applicationsRoutes(app: FastifyInstance): Promise<void> {
     db.prepare(`UPDATE applications SET ${sets.join(", ")}, updated_at = datetime('now') WHERE id = ?`).run(...params, id);
     const updated = getById(id);
     appendAudit("local", "application.update", updated?.name ?? String(id), `fields=${Object.keys(v).join(",")}`);
-    return { application: updated };
+    return { application: updated ? withRuntime(updated) : updated };
+  });
+
+  // ---- Fase 2: execução controlada (supervisor em core/app-runner.ts) ----
+
+  function runnerFail(reply: { code: (n: number) => { send: (b: unknown) => unknown } }, err: unknown, auditTarget: string, action: string) {
+    if (err instanceof AppRunnerError) {
+      appendAudit("local", `application.${action}`, auditTarget, `erro ${err.status}: ${err.message}`);
+      return reply.code(err.status).send({ error: err.message });
+    }
+    app.log.error(err);
+    return reply.code(500).send({ error: err instanceof Error ? err.message : "erro inesperado" });
+  }
+
+  app.post<{ Params: { id: string } }>("/api/applications/:id/start", async (req, reply) => {
+    const id = parseId(req.params.id);
+    if (id === null) return reply.code(400).send({ error: "id inválido" });
+    const record = getById(id);
+    if (!record) return reply.code(404).send({ error: "aplicação não encontrada" });
+    try {
+      const { pid } = appRunner.start(record);
+      appendAudit("local", "application.start", record.name, `pid=${pid}`);
+      return { application: withRuntime(record), pid, message: `Aplicação "${record.name}" iniciada (PID ${pid}).` };
+    } catch (err) {
+      return runnerFail(reply, err, record.name, "start");
+    }
+  });
+
+  app.post<{ Params: { id: string } }>("/api/applications/:id/stop", async (req, reply) => {
+    const id = parseId(req.params.id);
+    if (id === null) return reply.code(400).send({ error: "id inválido" });
+    const record = getById(id);
+    if (!record) return reply.code(404).send({ error: "aplicação não encontrada" });
+    try {
+      await appRunner.stop(id, record.name);
+      appendAudit("local", "application.stop", record.name, "parada pelo usuário");
+      return { application: withRuntime(record), pid: null, message: `Aplicação "${record.name}" parada.` };
+    } catch (err) {
+      return runnerFail(reply, err, record.name, "stop");
+    }
+  });
+
+  app.post<{ Params: { id: string } }>("/api/applications/:id/restart", async (req, reply) => {
+    const id = parseId(req.params.id);
+    if (id === null) return reply.code(400).send({ error: "id inválido" });
+    const record = getById(id);
+    if (!record) return reply.code(404).send({ error: "aplicação não encontrada" });
+    try {
+      const { pid } = await appRunner.restart(record);
+      appendAudit("local", "application.restart", record.name, `pid=${pid}`);
+      return { application: withRuntime(record), pid, message: `Aplicação "${record.name}" reiniciada (PID ${pid}).` };
+    } catch (err) {
+      return runnerFail(reply, err, record.name, "restart");
+    }
+  });
+
+  app.get<{ Params: { id: string }; Querystring: { lines?: string } }>("/api/applications/:id/logs", async (req, reply) => {
+    const id = parseId(req.params.id);
+    if (id === null) return reply.code(400).send({ error: "id inválido" });
+    if (!getById(id)) return reply.code(404).send({ error: "aplicação não encontrada" });
+    const lines = Number.parseInt(req.query.lines ?? "200", 10);
+    return { logs: appRunner.getLogs(id, Number.isFinite(lines) ? lines : 200) };
   });
 
   app.delete<{ Params: { id: string }; Body: { confirm?: unknown } }>("/api/applications/:id", async (req, reply) => {
@@ -154,6 +216,9 @@ export async function applicationsRoutes(app: FastifyInstance): Promise<void> {
     }
     const existing = getById(id);
     if (!existing) return reply.code(404).send({ error: "aplicação não encontrada" });
+    if (appRunner.isRunning(id)) {
+      return reply.code(409).send({ error: `Aplicação "${existing.name}" está em execução — pare-a antes de remover` });
+    }
     db.prepare("DELETE FROM applications WHERE id = ?").run(id);
     appendAudit("local", "application.delete", existing.name, `technology=${existing.technology}`);
     return { deleted: true, id, name: existing.name };
