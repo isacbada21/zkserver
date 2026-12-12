@@ -32,6 +32,10 @@ No Windows as métricas são **simuladas** e a UI mostra o selo
 - [x] **Etapa 1** — análise e arquitetura (`docs/ARCHITECTURE.md`)
 - [x] **Etapa 2** — estrutura central: identidade visual, shell/launcher híbrido,
       navegação por registry, layout de widgets persistido, temas
+- [x] **Ciclo 1 (núcleo administrativo)** — monitoramento real: `WindowsProvider`
+      (CPU/RAM/discos/rede/host pelas APIs do SO; bateria/temperaturas = indisponível
+      quando ausentes), contrato com nulos honestos, testes `node:test`.
+      Desenho da IA administradora híbrida em `docs/AI-ADMIN.md` (sem runtime ainda)
 - [ ] **Etapa 3** — apps um a um (Filmes, Arquivos, Fotos/Vídeos, Músicas,
       Aplicativos, Desenvolvimento, Monitoramento, Downloads, Backups, Bots)
 - [ ] **Etapa 4** — backend completo (APIs/módulos de cada app, banco)

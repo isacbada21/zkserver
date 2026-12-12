@@ -21,6 +21,7 @@ export class MockProvider implements SystemProvider {
     return {
       timestamp: new Date().toISOString(),
       source: this.source,
+      host: { hostname: "demo-zkserver", os: "Demo", osVersion: "simulado", arch: "x64" },
       cpu: { percent: round1(cpu), cores: 8, loadAvg: [round2(cpu / 38), round2(cpu / 55), round2(cpu / 80)] },
       memory: {
         totalBytes: totalMem,
@@ -40,6 +41,15 @@ export class MockProvider implements SystemProvider {
         percent: round1((usedDisk / totalDisk) * 100),
         mount: "demo://simulado",
       },
+      disks: [
+        {
+          mount: "demo://simulado",
+          totalBytes: totalDisk,
+          usedBytes: usedDisk,
+          freeBytes: totalDisk - usedDisk,
+          percent: round1((usedDisk / totalDisk) * 100),
+        },
+      ],
       network: {
         rxBytesPerSec: Math.round(netBase * 1024 * 1024),
         txBytesPerSec: Math.round(netBase * 0.62 * 1024 * 1024),

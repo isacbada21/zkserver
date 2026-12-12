@@ -40,6 +40,7 @@ export function Home(props: HomeProps) {
         </div>
         <div className="home-hero-pills">
           <SourceBadge source={metrics?.source ?? null} />
+          {metrics?.host ? <Badge>{`${metrics.host.hostname} · ${metrics.host.osVersion}`}</Badge> : null}
           {metrics ? <Badge>{`Uptime ${fmtUptime(metrics.uptimeSec)}`}</Badge> : null}
           <Badge tone="accent">v0.1.0 · Etapa 2</Badge>
         </div>
@@ -143,7 +144,10 @@ function WidgetCard({ id, metrics, services, history }: { id: WidgetId; metrics:
       <div className="widget-title">
         <Icon name={meta.icon} size={16} /> {meta.title}
       </div>
-      {id === "cpu" && (
+      {id === "cpu" &&
+        (metrics.cpu.percent === null ? (
+          <p className="empty-note">Uso de CPU indisponível nesta leitura.</p>
+        ) : (
         <div className="widget-center">
           <div style={{ position: "relative", width: 124, margin: "0 auto" }}>
             <Gauge percent={metrics.cpu.percent} />
@@ -152,10 +156,13 @@ function WidgetCard({ id, metrics, services, history }: { id: WidgetId; metrics:
             </div>
           </div>
           <Sparkline values={history.cpu} />
-          <p className="widget-sub">{`${metrics.cpu.cores} núcleos · load ${metrics.cpu.loadAvg.map((v) => v.toFixed(2)).join(" / ")}`}</p>
+          <p className="widget-sub">{`${metrics.cpu.cores} núcleos · load ${metrics.cpu.loadAvg.map((v) => (v === null ? "—" : v.toFixed(2))).join(" / ")}`}</p>
         </div>
-      )}
-      {id === "memory" && (
+        ))}
+      {id === "memory" &&
+        (metrics.memory.percent === null || metrics.memory.totalBytes === null ? (
+          <p className="empty-note">Memória indisponível nesta leitura.</p>
+        ) : (
         <div className="widget-center">
           <div style={{ position: "relative", width: 124, margin: "0 auto" }}>
             <Gauge percent={metrics.memory.percent} />
@@ -164,9 +171,9 @@ function WidgetCard({ id, metrics, services, history }: { id: WidgetId; metrics:
             </div>
           </div>
           <Sparkline values={history.memory} />
-          <p className="widget-sub">{`${fmtBytes(metrics.memory.usedBytes)} de ${fmtBytes(metrics.memory.totalBytes)}`}</p>
+          <p className="widget-sub">{`${fmtBytes(metrics.memory.usedBytes ?? 0)} de ${fmtBytes(metrics.memory.totalBytes ?? 0)}`}</p>
         </div>
-      )}
+        ))}
       {id === "temp" &&
         (metrics.temps.length > 0 ? (
           <div>
@@ -186,21 +193,32 @@ function WidgetCard({ id, metrics, services, history }: { id: WidgetId; metrics:
         ) : (
           <p className="empty-note">Nenhum sensor térmico exposto nesta plataforma ainda.</p>
         ))}
-      {id === "storage" && (
+      {id === "storage" &&
+        (metrics.storage.percent === null ? (
+          <p className="empty-note">Armazenamento indisponível nesta leitura.</p>
+        ) : (
         <div>
           <div className="widget-big">{`${Math.round(metrics.storage.percent)}%`}</div>
           <div style={{ margin: "12px 0" }}>
             <Meter percent={metrics.storage.percent} />
           </div>
-          <div className="kv-row"><span className="k">Usado</span><span className="v">{fmtBytes(metrics.storage.usedBytes)}</span></div>
-          <div className="kv-row"><span className="k">Disponível</span><span className="v">{fmtBytes(metrics.storage.freeBytes)}</span></div>
-          <div className="kv-row"><span className="k">Total</span><span className="v">{fmtBytes(metrics.storage.totalBytes)}</span></div>
+          <div className="kv-row"><span className="k">Usado</span><span className="v">{fmtBytes(metrics.storage.usedBytes ?? 0)}</span></div>
+          <div className="kv-row"><span className="k">Disponível</span><span className="v">{fmtBytes(metrics.storage.freeBytes ?? 0)}</span></div>
+          <div className="kv-row"><span className="k">Total</span><span className="v">{fmtBytes(metrics.storage.totalBytes ?? 0)}</span></div>
+          {metrics.disks.length > 1
+            ? metrics.disks.slice(0, 6).map((d) => (
+                <div key={d.mount} className="kv-row">
+                  <span className="k">{d.mount}</span>
+                  <span className="v">{d.percent === null ? "—" : `${Math.round(d.percent)}% · ${fmtBytes(d.freeBytes ?? 0)} livres`}</span>
+                </div>
+              ))
+            : null}
         </div>
-      )}
+        ))}
       {id === "network" && (
         <div>
-          <div className="kv-row"><span className="k">Download</span><span className="v" style={{ color: "var(--a2)" }}>{fmtRate(metrics.network.rxBytesPerSec)}</span></div>
-          <div className="kv-row"><span className="k">Upload</span><span className="v" style={{ color: "var(--a1)" }}>{fmtRate(metrics.network.txBytesPerSec)}</span></div>
+          <div className="kv-row"><span className="k">Download</span><span className="v" style={{ color: "var(--a2)" }}>{metrics.network.rxBytesPerSec === null ? "indisponível" : fmtRate(metrics.network.rxBytesPerSec)}</span></div>
+          <div className="kv-row"><span className="k">Upload</span><span className="v" style={{ color: "var(--a1)" }}>{metrics.network.txBytesPerSec === null ? "indisponível" : fmtRate(metrics.network.txBytesPerSec)}</span></div>
           <Sparkline values={history.rx} />
           <p className="widget-sub">{metrics.network.interfaces.length > 0 ? metrics.network.interfaces.map((i) => i.name).join(", ") : "sem interfaces (exceto loopback)"}</p>
         </div>

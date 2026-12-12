@@ -25,16 +25,20 @@ export class LinuxProvider implements SystemProvider {
     const freeDisk = Number(st.bfree) * st.bsize;
     const uptime = Number((readFile("/proc/uptime").split(/\s+/)[0] ?? "0")) || 0;
     const battery = readBattery();
+    const diskPercent = totalDisk ? ((totalDisk - freeDisk) / totalDisk) * 100 : null;
+    const rootDisk = { mount: "/", totalBytes: totalDisk, usedBytes: totalDisk - freeDisk, freeBytes: freeDisk, percent: diskPercent };
     return {
       timestamp: new Date().toISOString(),
       source: this.source,
+      host: { hostname: os.hostname(), os: "Linux", osVersion: os.release(), arch: os.arch() },
       cpu: { percent: this.cpuPercent(), cores: Math.max(1, osCpus()), loadAvg: readLoadAvg() },
-      memory: { totalBytes: totalMem, usedBytes: usedMem, freeBytes: avail, percent: totalMem ? (usedMem / totalMem) * 100 : 0 },
+      memory: { totalBytes: totalMem, usedBytes: usedMem, freeBytes: avail, percent: totalMem ? (usedMem / totalMem) * 100 : null },
       temps: readTemps(),
-      storage: { totalBytes: totalDisk, usedBytes: totalDisk - freeDisk, freeBytes: freeDisk, percent: totalDisk ? ((totalDisk - freeDisk) / totalDisk) * 100 : 0, mount: "/" },
+      storage: rootDisk,
+      disks: [rootDisk],
       network: this.network(),
       uptimeSec: Math.floor(uptime),
-      ...(battery ? { battery } : {}),
+      battery: battery ?? null,
     };
   }
 
@@ -63,14 +67,14 @@ export class LinuxProvider implements SystemProvider {
     }
   }
 
-  private cpuPercent(): number {
+  private cpuPercent(): number | null {
     const line = readFile("/proc/stat").split("\n").find((l) => l.startsWith("cpu ")) ?? "";
     const nums = line.split(/\s+/).slice(1).map(Number);
     const idle = (nums[3] ?? 0) + (nums[4] ?? 0);
     const total = nums.reduce((a, b) => a + b, 0);
     const prev = this.prevCpu;
     this.prevCpu = { total, idle };
-    if (!prev || total === prev.total) return 0;
+    if (!prev || total === prev.total) return null;
     const dTotal = total - prev.total;
     const dIdle = idle - prev.idle;
     return Math.max(0, Math.min(100, (1 - dIdle / dTotal) * 100));

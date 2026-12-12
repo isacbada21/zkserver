@@ -1,7 +1,7 @@
 // Contratos compartilhados entre web e server (somente tipos — apagados no build).
 // Qualquer DTO que cruze a API mora aqui primeiro.
 
-export type MetricSource = "linux" | "mock";
+export type MetricSource = "linux" | "windows" | "mock";
 
 export interface TempReading {
   label: string;
@@ -10,20 +10,52 @@ export interface TempReading {
 
 export interface NetworkInterfaceStats {
   name: string;
-  rxBytesPerSec: number;
-  txBytesPerSec: number;
+  /** null = indisponível nesta leitura (ex.: primeira amostra de um delta). */
+  rxBytesPerSec: number | null;
+  txBytesPerSec: number | null;
 }
 
+export interface DiskInfo {
+  mount: string;
+  totalBytes: number | null;
+  usedBytes: number | null;
+  freeBytes: number | null;
+  percent: number | null;
+}
+
+export interface HostInfo {
+  hostname: string;
+  /** Ex.: "Windows", "Linux". */
+  os: string;
+  /** Ex.: "Windows 11 Home", release do kernel/build. */
+  osVersion: string;
+  arch: string;
+}
+
+export interface BatteryInfo {
+  percent: number;
+  charging: boolean;
+  status: string;
+}
+
+/**
+ * Métricas padronizadas de qualquer SO.
+ * Convenção (Ciclo 1): `null` = indisponível/não mensurável — NUNCA usar 0
+ * para "não sei". Arrays vazios (ex.: temps) também significam indisponível.
+ */
 export interface SystemMetrics {
   timestamp: string;
   source: MetricSource;
-  cpu: { percent: number; cores: number; loadAvg: [number, number, number] };
-  memory: { totalBytes: number; usedBytes: number; freeBytes: number; percent: number };
+  host: HostInfo;
+  cpu: { percent: number | null; cores: number; loadAvg: (number | null)[] };
+  memory: { totalBytes: number | null; usedBytes: number | null; freeBytes: number | null; percent: number | null };
   temps: TempReading[];
-  storage: { totalBytes: number; usedBytes: number; freeBytes: number; percent: number; mount: string };
-  network: { rxBytesPerSec: number; txBytesPerSec: number; interfaces: NetworkInterfaceStats[] };
+  /** Disco primário (compatibilidade) — a lista completa está em `disks`. */
+  storage: DiskInfo & { mount: string };
+  disks: DiskInfo[];
+  network: { rxBytesPerSec: number | null; txBytesPerSec: number | null; interfaces: NetworkInterfaceStats[] };
   uptimeSec: number;
-  battery?: { percent: number; charging: boolean; status: string };
+  battery: BatteryInfo | null;
   topProcesses?: { pid: number; name: string; cpuPercent: number; memPercent: number }[];
 }
 
@@ -122,4 +154,30 @@ export interface JarvisReply {
 export interface AuthMe {
   username: string;
   csrfToken: string;
+}
+
+/* ---------- IA administradora (Etapa 7 — somente contrato nesta fase) ---------- */
+
+/** Modo de operação da IA: modelo local, API comercial ou híbrido com escalonamento. */
+export type AiMode = "local" | "commercial" | "hybrid";
+
+export type AiProviderId = "local" | "nvidia" | "openai" | "custom";
+
+/**
+ * Descritor de provedor de IA visto pela API. A chave NUNCA trafega aqui —
+ * `configured` diz apenas se ela existe no ambiente do servidor.
+ */
+export interface AiProviderInfo {
+  id: AiProviderId;
+  label: string;
+  /** Endpoint OpenAI-compatible (local: Ollama/llama.cpp; comercial: URL do provedor). */
+  baseUrl: string | null;
+  model: string | null;
+  configured: boolean;
+  kind: "local" | "commercial";
+}
+
+export interface AiStatus {
+  mode: AiMode;
+  providers: AiProviderInfo[];
 }

@@ -30,11 +30,13 @@ export function useMetrics() {
         setCurrent(m.current);
         setServices(s.services);
         setError(null);
+        // Nulos ("indisponível") nunca entram nas séries dos gráficos.
+        const push = (arr: number[], v: number | null) => (v === null ? arr : [...arr, v].slice(-MAX_SAMPLES));
         setHistory((h) => ({
-          cpu: [...h.cpu, m.current.cpu.percent].slice(-MAX_SAMPLES),
-          memory: [...h.memory, m.current.memory.percent].slice(-MAX_SAMPLES),
-          rx: [...h.rx, m.current.network.rxBytesPerSec].slice(-MAX_SAMPLES),
-          tx: [...h.tx, m.current.network.txBytesPerSec].slice(-MAX_SAMPLES),
+          cpu: push(h.cpu, m.current.cpu.percent),
+          memory: push(h.memory, m.current.memory.percent),
+          rx: push(h.rx, m.current.network.rxBytesPerSec),
+          tx: push(h.tx, m.current.network.txBytesPerSec),
         }));
       } catch (e) {
         if (aliveRef.current) setError(e instanceof Error ? e.message : "falha de conexão");

@@ -13,6 +13,7 @@ export function Badge({ tone = "default", children }: { tone?: "default" | "ok" 
 export function SourceBadge({ source }: { source: MetricSource | null }) {
   if (source === "mock") return <Badge tone="demo">● DEMONSTRAÇÃO — dados simulados</Badge>;
   if (source === "linux") return <Badge tone="ok">● Linux — dados reais</Badge>;
+  if (source === "windows") return <Badge tone="ok">● Windows — dados reais</Badge>;
   return <Badge>conectando…</Badge>;
 }
 
