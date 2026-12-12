@@ -40,6 +40,14 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
+  CREATE TABLE IF NOT EXISTS settings_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    key TEXT NOT NULL,
+    old_value TEXT,
+    new_value TEXT,
+    actor TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
 `);
 
 interface SettingRow {
@@ -92,6 +100,44 @@ export function appendAudit(actor: string, action: string, target: string, detai
   } catch {
     // auditoria nunca derruba a operação principal
   }
+}
+
+function parseStoredJson(text: string | null): unknown {
+  if (text === null) return null;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return text;
+  }
+}
+
+export function appendSettingHistory(key: string, oldValue: unknown, newValue: unknown, actor: string): void {
+  try {
+    db.prepare("INSERT INTO settings_history (key, old_value, new_value, actor) VALUES (?, ?, ?, ?)").run(
+      key,
+      JSON.stringify(oldValue ?? null),
+      JSON.stringify(newValue ?? null),
+      actor,
+    );
+  } catch {
+    // histórico nunca derruba a aplicação
+  }
+}
+
+export function listSettingHistory(limit = 30): import("@zkshared").SettingHistoryEntry[] {
+  const safe = Math.max(1, Math.min(200, Math.floor(limit) || 30));
+  interface HRow { id: number; key: string; old_value: string | null; new_value: string | null; actor: string; created_at: string }
+  const rows = db
+    .prepare("SELECT id, key, old_value, new_value, actor, created_at FROM settings_history ORDER BY id DESC LIMIT ?")
+    .all(safe) as unknown as HRow[];
+  return rows.map((r) => ({
+    id: r.id,
+    key: r.key,
+    oldValue: parseStoredJson(r.old_value),
+    newValue: parseStoredJson(r.new_value),
+    actor: r.actor,
+    createdAt: r.created_at,
+  }));
 }
 
 export function listAudit(limit = 50): import("@zkshared").AuditEntry[] {

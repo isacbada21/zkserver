@@ -141,6 +141,47 @@ export interface ApplicationInput {
 
 export type RuntimeId = "node" | "python" | "java" | "git" | "docker" | "adb" | "scrcpy" | "waydroid";
 
+/* ---------- Device Manager (ADB p/ dispositivos Android externos) ---------- */
+
+export interface AdbStatus {
+  available: boolean;
+  version: string | null;
+  path: string | null;
+  source: "env" | "bundled" | "path" | null;
+}
+
+export type AndroidDeviceState = "device" | "offline" | "unauthorized" | "authorizing" | "connecting" | "unknown";
+
+export interface AndroidDevice {
+  serial: string;
+  state: AndroidDeviceState;
+  model: string | null;
+  product: string | null;
+  device: string | null;
+}
+
+export interface AndroidDeviceInfo {
+  serial: string;
+  brand: string | null;
+  model: string | null;
+  device: string | null;
+  androidVersion: string | null;
+  sdk: string | null;
+  abi: string | null;
+}
+
+export interface AndroidApp {
+  package: string;
+  /** Caminho no aparelho quando obtido com `pm list packages -f`; senão null. */
+  path: string | null;
+}
+
+export interface LaunchAppResult {
+  serial: string;
+  package: string;
+  launched: true;
+}
+
 /** Runtime/ferramenta detectado no host (somente leitura — instalar é Fase 3+). */
 export interface RuntimeInfo {
   id: RuntimeId;
@@ -265,4 +306,64 @@ export interface AiProviderInfo {
 export interface AiStatus {
   mode: AiMode;
   providers: AiProviderInfo[];
+}
+
+/* ---------- System Configuration Engine / Centro de Configurações ---------- */
+
+export type SettingCategoryId =
+  | "os" | "hardware" | "cpu-memory" | "storage" | "network" | "energy-thermal"
+  | "security" | "services" | "applications-runtimes" | "containers" | "usb-android" | "ai" | "interface";
+
+export type SettingControl = "readonly" | "toggle" | "select" | "number" | "text";
+
+export type SettingState = "available" | "unsupported" | "insufficient-permission" | "requires-restart";
+
+/** Um item configurável descoberto no host — título, valor atual, controle e suporte reais. */
+export interface SettingDescriptor {
+  key: string;
+  category: SettingCategoryId;
+  label: string;
+  description: string;
+  control: SettingControl;
+  value: unknown;
+  options?: { label: string; value: string }[];
+  min?: number;
+  max?: number;
+  unit?: string;
+  supported: boolean;
+  state: SettingState;
+  /** 1 leitura · 2 operação · 3 administração · 4 crítica (ver docs/AI-ADMIN.md). */
+  requiresLevel: 1 | 2 | 3 | 4;
+  editable: boolean;
+  restartRequired?: boolean;
+  message?: string;
+}
+
+export interface SettingCategoryInfo {
+  id: SettingCategoryId;
+  label: string;
+  settings: SettingDescriptor[];
+}
+
+export interface CapabilitiesResponse {
+  generatedAt: string;
+  platform: MetricSource;
+  categories: SettingCategoryInfo[];
+}
+
+export interface SettingHistoryEntry {
+  id: number;
+  key: string;
+  oldValue: unknown;
+  newValue: unknown;
+  actor: string;
+  createdAt: string;
+}
+
+export interface ApplySettingResult {
+  key: string;
+  value: unknown;
+  applied: boolean;
+  restartRequired: boolean;
+  message: string;
 }

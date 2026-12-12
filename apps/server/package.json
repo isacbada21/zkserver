@@ -7,7 +7,7 @@
     "dev": "tsx watch src/index.ts",
     "build": "esbuild src/index.ts --bundle --platform=node --format=cjs --outfile=dist/server.cjs --external:node:sqlite",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/platform/windows.test.ts src/platform/linux.test.ts src/core/services-control.test.ts src/platform/runtimes.test.ts src/core/application-validation.test.ts",
+    "test": "tsx --test src/platform/windows.test.ts src/platform/linux.test.ts src/core/services-control.test.ts src/platform/runtimes.test.ts src/core/application-validation.test.ts src/platform/capabilities.test.ts src/platform/adb.test.ts",
     "start": "node dist/server.cjs"
   },
   "dependencies": {

@@ -3,12 +3,20 @@ import type {
   ApplicationInput,
   ApplicationRecord,
   ApplicationTechnology,
+  ApplySettingResult,
+  CapabilitiesResponse,
+  AdbStatus,
+  AndroidApp,
+  AndroidDevice,
+  AndroidDeviceInfo,
+  LaunchAppResult,
   MetricSource,
   RuntimeInfo,
   ServiceAction,
   ServiceControlResult,
   ServiceInfo,
   ServiceStartupType,
+  SettingHistoryEntry,
   SystemMetrics,
 } from "@zkshared";
 
@@ -89,4 +97,23 @@ export const api = {
     }),
   runtimes: (refresh = false) =>
     request<{ runtimes: RuntimeInfo[] }>(refresh ? "/api/runtimes?refresh=1" : "/api/runtimes"),
+  capabilities: () => request<CapabilitiesResponse>("/api/system/capabilities"),
+  applySetting: (key: string, value: unknown) =>
+    request<ApplySettingResult>(`/api/system/settings/${encodeURIComponent(key)}`, {
+      method: "PUT",
+      body: JSON.stringify({ value }),
+    }),
+  settingsHistory: (limit = 30) =>
+    request<{ history: SettingHistoryEntry[] }>(`/api/system/settings/history?limit=${limit}`),
+  devices: () => request<{ devices: AndroidDevice[]; adb: AdbStatus }>("/api/devices"),
+  deviceInfo: (serial: string) => request<AndroidDeviceInfo>(`/api/devices/${encodeURIComponent(serial)}/info`),
+  androidApps: (serial: string) =>
+    request<{ serial: string; apps: AndroidApp[] }>(`/api/devices/${encodeURIComponent(serial)}/apps`),
+  launchAndroidApp: (serial: string, pkg: string) =>
+    request<LaunchAppResult>(`/api/devices/${encodeURIComponent(serial)}/launch`, {
+      method: "POST",
+      body: JSON.stringify({ package: pkg }),
+    }),
+  deviceScreenshotUrl: (serial: string, bust: number) =>
+    `/api/devices/${encodeURIComponent(serial)}/screenshot?t=${bust}`,
 };

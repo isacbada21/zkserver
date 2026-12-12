@@ -1,6 +1,8 @@
 import fs from "node:fs";
+import path from "node:path";
 import { spawnSync } from "node:child_process";
 import type { RuntimeId, RuntimeInfo } from "@zkshared";
+import { ROOT } from "../config.js";
 
 /**
  * Detecção SOMENTE-LEITURA de runtimes/ferramentas no host (Application Manager Fase 1).
@@ -41,7 +43,15 @@ const PROBES: RuntimeProbe[] = [
     fallbackPath: () => (process.platform === "win32" && fs.existsSync(GIT_FALLBACK) ? GIT_FALLBACK : null),
   },
   { id: "docker", label: "Docker", candidates: [{ command: "docker", args: ["--version"] }] },
-  { id: "adb", label: "ADB (Android SDK)", candidates: [{ command: "adb", args: ["version"] }] },
+  {
+    id: "adb",
+    label: "ADB (Android SDK)",
+    candidates: [{ command: "adb", args: ["version"] }],
+    fallbackPath: () => {
+      const p = path.join(ROOT, "tools", "platform-tools", process.platform === "win32" ? "adb.exe" : "adb");
+      return fs.existsSync(p) ? p : null;
+    },
+  },
   { id: "scrcpy", label: "scrcpy", candidates: [{ command: "scrcpy", args: ["--version"] }] },
   { id: "waydroid", label: "Waydroid", candidates: [{ command: "waydroid", args: ["--version"] }] },
 ];

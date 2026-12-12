@@ -20,6 +20,15 @@ export const config = {
   appsDir: resolveFromRoot(process.env.ZK_APPS_DIR, "data/applications"),
   webDistDir: resolveFromRoot(process.env.ZK_WEB_DIST, "apps/web/dist"),
   platformMode: (process.env.ZK_PLATFORM ?? "auto").toLowerCase(),
+  /** Fatos de IA para o Configuration Engine — apenas booleanos/listos; chaves nunca saem do processo. */
+  ai: {
+    mode: process.env.ZK_AI_MODE ?? "local",
+    localConfigured: Boolean(process.env.ZK_AI_LOCAL_URL || process.env.ZK_JARVIS_LLM_URL),
+    commercialConfigured: Boolean(
+      process.env.ZK_AI_NVIDIA_API_KEY || process.env.ZK_AI_OPENAI_API_KEY || process.env.ZK_JARVIS_API_KEY,
+    ),
+    allowExternal: process.env.ZK_AI_ALLOW_EXTERNAL === "1",
+  },
 };
 
 export function serveStaticEnabled(): boolean {

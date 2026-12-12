@@ -11,13 +11,15 @@ import { settingsRoutes } from "./modules/settings.js";
 import { servicesRoutes } from "./modules/services.js";
 import { applicationsRoutes } from "./modules/applications.js";
 import { runtimesRoutes } from "./modules/runtimes.js";
+import { systemSettingsRoutes } from "./modules/system-settings.js";
+import { devicesRoutes } from "./modules/devices.js";
+import { getSetting } from "./db.js";
 
 async function main(): Promise<void> {
   const provider = getProvider();
-  const collector = new MetricsCollector(provider);
-  collector.tick();
-  const timer = setInterval(() => collector.tick(), 2000);
-  timer.unref();
+  const savedInterval = getSetting<number>("metrics.intervalSec");
+  const collector = new MetricsCollector(provider, typeof savedInterval === "number" ? savedInterval : 2);
+  collector.start();
 
   const app = Fastify({ logger: true });
 
@@ -30,6 +32,8 @@ async function main(): Promise<void> {
   await app.register(servicesRoutes, { provider });
   await app.register(applicationsRoutes);
   await app.register(runtimesRoutes);
+  await app.register(systemSettingsRoutes, { provider, collector });
+  await app.register(devicesRoutes);
 
   const staticEnabled = serveStaticEnabled() && fs.existsSync(`${config.webDistDir}/index.html`);
   if (staticEnabled) {

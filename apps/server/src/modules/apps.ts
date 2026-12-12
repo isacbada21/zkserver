@@ -19,6 +19,7 @@ export const APP_IDS = [
   "monitor",
   "services",
   "appmanager",
+  "devices",
   "downloads",
   "backups",
   "automations",

@@ -2,6 +2,8 @@ import type { ComponentType } from "react";
 import type { IconName } from "../components/icons";
 import { ServiceManager } from "../apps/ServiceManager";
 import { AppManager } from "../apps/AppManager";
+import { SystemSettings } from "../apps/SystemSettings";
+import { DeviceManager } from "../apps/DeviceManager";
 
 /**
  * REGISTRY DE APPS — fonte única da verdade da navegação.
@@ -90,15 +92,16 @@ export const APP_MANIFESTS: AppManifest[] = [
   },
   {
     id: "settings",
-    label: "Ajustes",
-    description: "Tema, layout da home, conta e configurações do servidor.",
+    label: "Configurações",
+    description: "Centro de configurações: descoberta real do host e alterações pelo motor, com histórico.",
     icon: "sliders",
     accent: ["#94a3b8", "#64748b"],
     group: "Sistema",
     apiModule: "settings",
-    status: "planned",
+    status: "ready",
     etapa: "3",
-    plannedFeatures: ["Tema e accent (já funcionam no shell)", "Personalização completa da home", "Conta do owner e sessões (Etapa 5)"],
+    plannedFeatures: [],
+    component: SystemSettings,
   },
   {
     id: "movies",
@@ -147,6 +150,19 @@ export const APP_MANIFESTS: AppManifest[] = [
     status: "planned",
     etapa: "3",
     plannedFeatures: ["Álbuns, artistas e capas", "Playlists próprias", "Player com fila e controles"],
+  },
+  {
+    id: "devices",
+    label: "Device Manager",
+    description: "Dispositivos Android via ADB: ver apps instalados, abrir um app e enxergar a tela.",
+    icon: "smartphone",
+    accent: ["#a3e635", "#22d3ee"],
+    group: "Ferramentas",
+    apiModule: "devices",
+    status: "ready",
+    etapa: "5",
+    plannedFeatures: [],
+    component: DeviceManager,
   },
   {
     id: "appmanager",

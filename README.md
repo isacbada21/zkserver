@@ -41,6 +41,11 @@ No Windows as métricas são **simuladas** e a UI mostra o selo
 - [x] **Application Manager (Fase 1)** — cadastro/persistência de aplicações em
       SQLite + detecção somente-leitura de runtimes (Node/Python/Java/Git/Docker/
       adb/scrcpy/Waydroid). Execução de apps é a Fase 2; ambientes/Android, Fases 4–5
+- [x] **System Configuration Engine + Centro de Configurações** — descoberta de
+      capacidades do host (13 categorias/31 configs), validação, aplicação controlada
+      com histórico e restauração; intervalo de coleta é a 1ª config mutável real
+- [x] **Device Manager (ADB)** — dispositivos Android externos: listar aparelhos,
+      apps instalados, abrir app e screenshot da tela via platform-tools embutido
 - [ ] **Etapa 3** — apps um a um (Filmes, Arquivos, Fotos/Vídeos, Músicas,
       Aplicativos, Desenvolvimento, Monitoramento, Downloads, Backups, Bots)
 - [ ] **Etapa 4** — backend completo (APIs/módulos de cada app, banco)
