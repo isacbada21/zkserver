@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { parseSystemctlShow } from "./linux.js";
+import { parseProcStat, parseSystemctlShow, procCpuPercent } from "./linux.js";
 
 const SHOW = [
   "Id=ssh.service",
@@ -32,6 +32,26 @@ const SHOW = [
   "MainPID=0",
   "",
 ].join("\n");
+
+describe("parseProcStat / procCpuPercent", () => {
+  it("parseia stat com comm contendo espaços", () => {
+    // campos após o parêntese: state(3) ... utime(14) stime(15)
+    const rest = ["S", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "150", "50", "0", "0"].join(" ");
+    const parsed = parseProcStat(`4242 (my app) ${rest}`);
+    assert.deepEqual(parsed, { pid: 4242, name: "my app", stateChar: "S", utimeTicks: 150, stimeTicks: 50 });
+  });
+
+  it("retorna null para linha inválida", () => {
+    assert.equal(parseProcStat("sem parenteses aqui"), null);
+  });
+
+  it("calcula CPU% como fração da capacidade total", () => {
+    // 100 ticks em 1s com USER_HZ=100 e 4 núcleos = 25% da capacidade
+    assert.equal(procCpuPercent(0, 100, 1, 4), 25);
+    assert.equal(procCpuPercent(null, 100, 1, 4), null);
+    assert.equal(procCpuPercent(200, 100, 1, 4), null);
+  });
+});
 
 describe("parseSystemctlShow", () => {
   it("mapeia unidades de serviço e ignora não-service", () => {

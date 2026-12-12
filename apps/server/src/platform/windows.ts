@@ -1,17 +1,20 @@
 import fs from "node:fs";
 import os from "node:os";
-import { execFile, execFileSync } from "node:child_process";
+import { execFile, execFileSync, spawnSync } from "node:child_process";
 import type {
   BatteryInfo,
   DiskInfo,
+  KillProcessResult,
+  ProcessInfo,
   ServiceAction,
   ServiceControlResult,
   ServiceInfo,
   ServiceStartupType,
   SystemMetrics,
 } from "@zkshared";
-import { ServiceControlError, type SystemProvider } from "./types.js";
+import { ProcessControlError, ServiceControlError, type SystemProvider } from "./types.js";
 import { assertServiceControllable } from "../core/services-control.js";
+import { assertKillable } from "../core/process-guard.js";
 
 /**
  * Provider Windows REAL (Ciclo 1) — sem dependências novas:
@@ -121,6 +124,14 @@ export function parseWin32Services(jsonText: string): ServiceInfo[] {
   return out;
 }
 
+function spawnSyncSafe(command: string, args: string[]): { ok: boolean; detail: string } {
+  const r = spawnSync(command, args, { encoding: "utf8", timeout: 15000, windowsHide: true });
+  if (r.error) return { ok: false, detail: r.error.message };
+  const text = `${r.stdout ?? ""}\n${r.stderr ?? ""}`.trim();
+  if (r.status === 0 && !/ERROR:/i.test(text)) return { ok: true, detail: text };
+  return { ok: false, detail: text || `exit ${String(r.status)}` };
+}
+
 /** Classifica o erro do SCM/PowerShell (EN+PT) para mapear o status HTTP correto. */
 export function serviceErrorKind(detail: string): "permission" | "not-found" | "generic" {
   if (/access is denied|access denied|acesso negado|administrator|administrador|elevat|permission|permiss|poss.vel (abrir|iniciar|interromper|configurar)|cannot open/i.test(detail)) {
@@ -136,6 +147,50 @@ function errorDetail(err: unknown): string {
   return (text || e?.message || "erro desconhecido").split(/\r?\n/).filter(Boolean).slice(0, 3).join(" | ").slice(0, 400);
 }
 
+export interface ProcSnap {
+  pid: number;
+  name: string;
+  cpuSeconds: number | null;
+  memBytes: number | null;
+}
+
+/** Parseia a saída JSON de `Get-Process | Select Id,ProcessName,CPU,WorkingSet64`. */
+export function parseWin32Processes(jsonText: string): ProcSnap[] {
+  const parsed: unknown = JSON.parse(jsonText.replace(/^﻿/, ""));
+  const rows = (Array.isArray(parsed) ? parsed : [parsed]) as Array<Record<string, unknown>>;
+  const out: ProcSnap[] = [];
+  for (const r of rows) {
+    const pid = Number(r.Id);
+    if (!Number.isInteger(pid) || pid <= 0) continue;
+    const cpu = Number(r.CPU);
+    const mem = Number(r.WorkingSet64);
+    out.push({
+      pid,
+      name: typeof r.ProcessName === "string" && r.ProcessName ? r.ProcessName : `pid-${pid}`,
+      cpuSeconds: Number.isFinite(cpu) ? cpu : null,
+      memBytes: Number.isFinite(mem) && mem >= 0 ? mem : null,
+    });
+  }
+  return out;
+}
+
+/** % da capacidade total: delta de CPU (s) / intervalo (s) / nº de threads lógicas. */
+export function processCpuPercent(
+  prevSeconds: number | null,
+  currSeconds: number | null,
+  dtSec: number,
+  cores: number,
+): number | null {
+  if (prevSeconds === null || currSeconds === null || dtSec <= 0 || cores <= 0) return null;
+  const delta = currSeconds - prevSeconds;
+  if (delta < 0) return null;
+  return Math.max(0, Math.min(100, (delta / dtSec / cores) * 100));
+}
+
+const WIN32_PROCESSES_PS =
+  "$p=@(Get-Process -ErrorAction SilentlyContinue | Select-Object Id,ProcessName,CPU,WorkingSet64); " +
+  "ConvertTo-Json -InputObject $p -Compress -Depth 3";
+
 const BATTERY_PS =
   '$b = Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue | Select-Object -First 1; ' +
   'if ($b) { Write-Output "$($b.EstimatedChargeRemaining)|$($b.BatteryStatus)" }';
@@ -150,6 +205,8 @@ export class WindowsProvider implements SystemProvider {
   private batteryCheckedAt = 0;
   private batteryRefreshInFlight = false;
   private servicesCache: { at: number; list: ServiceInfo[] } | null = null;
+  private prevProcCpu = new Map<number, number>();
+  private prevProcAt: number | null = null;
 
   getMetrics(): SystemMetrics {
     const totalMem = os.totalmem();
@@ -272,6 +329,66 @@ export class WindowsProvider implements SystemProvider {
       "set-startup": `Inicialização de "${found.name}" definida como ${startupType}.`,
     };
     return { name: found.name, action, state: after?.state ?? "unknown", startMode: after?.startMode, message: messages[action] };
+  }
+
+  getProcesses(limit = 200): ProcessInfo[] {
+    let snaps: ProcSnap[] = [];
+    try {
+      const out = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", WIN32_PROCESSES_PS], {
+        encoding: "utf8",
+        timeout: 15000,
+        windowsHide: true,
+        maxBuffer: 16 * 1024 * 1024,
+      });
+      snaps = parseWin32Processes(out);
+    } catch {
+      return [];
+    }
+    const now = Date.now();
+    const dtSec = this.prevProcAt === null ? 0 : (now - this.prevProcAt) / 1000;
+    const cores = Math.max(1, os.cpus().length);
+    const totalMem = os.totalmem();
+    const list: ProcessInfo[] = snaps.map((s) => ({
+      pid: s.pid,
+      name: s.name,
+      cpuPercent: processCpuPercent(this.prevProcCpu.get(s.pid) ?? null, s.cpuSeconds, dtSec, cores),
+      memPercent: s.memBytes !== null && totalMem > 0 ? (s.memBytes / totalMem) * 100 : null,
+      memBytes: s.memBytes,
+      state: "unknown",
+    }));
+    const next = new Map<number, number>();
+    for (const s of snaps) if (s.cpuSeconds !== null) next.set(s.pid, s.cpuSeconds);
+    this.prevProcCpu = next;
+    this.prevProcAt = now;
+    list.sort((a, b) => (b.cpuPercent ?? -1) - (a.cpuPercent ?? -1) || (b.memBytes ?? 0) - (a.memBytes ?? 0));
+    const safeLimit = Math.max(1, Math.min(1000, Math.floor(limit) || 200));
+    return list.slice(0, safeLimit);
+  }
+
+  killProcess(pid: number): KillProcessResult {
+    const found = this.getProcesses(1000).find((p) => p.pid === pid);
+    if (!found) throw new ProcessControlError(404, `Processo não encontrado: PID ${pid}`);
+    assertKillable({ pid, name: found.name, source: "windows", selfPid: process.pid });
+
+    const attempts: string[][] = [
+      ["taskkill", "/PID", String(pid)],
+      ["taskkill", "/PID", String(pid), "/F"],
+    ];
+    let lastDetail = "";
+    for (const [cmd, ...args] of attempts) {
+      const r = spawnSyncSafe(cmd, args);
+      if (r.ok) {
+        return { pid, name: found.name, message: `Processo "${found.name}" (PID ${pid}) encerrado.` };
+      }
+      lastDetail = r.detail;
+    }
+    if (/acesso negado|access is denied|permission|permiss/i.test(lastDetail)) {
+      throw new ProcessControlError(403, `Permissão negada para encerrar "${found.name}" (PID ${pid}). Rode o ZKSERVER como administrador.`);
+    }
+    if (/not found|n.o (?:foi )?encontrado/i.test(lastDetail)) {
+      throw new ProcessControlError(404, `Processo não encontrado: PID ${pid}`);
+    }
+    throw new ProcessControlError(500, `Falha ao encerrar "${found.name}" (PID ${pid}): ${lastDetail || "erro desconhecido"}`);
   }
 
   private readDisks(): DiskInfo[] {

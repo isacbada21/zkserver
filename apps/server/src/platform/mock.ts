@@ -1,5 +1,5 @@
 import type { ServiceInfo, SystemMetrics } from "@zkshared";
-import { ServiceControlError, type SystemProvider } from "./types.js";
+import { ProcessControlError, ServiceControlError, type SystemProvider } from "./types.js";
 
 const GB = 1024 ** 3;
 
@@ -60,6 +60,29 @@ export class MockProvider implements SystemProvider {
       uptimeSec: Math.floor(3 * 86400 + 7 * 3600 + t),
       battery: { percent: 78, charging: true, status: "Carregando (demo)" },
     };
+  }
+
+  getProcesses(limit = 200): import("@zkshared").ProcessInfo[] {
+    const t = (Date.now() - this.startedAt) / 1000;
+    const demo = (pid: number, name: string, base: number, mem: number) => ({
+      pid,
+      name,
+      cpuPercent: Math.max(0, base + Math.sin(t / 9 + pid) * 3),
+      memPercent: mem,
+      memBytes: Math.round(8 * 1024 ** 3 * (mem / 100)),
+      state: "running" as const,
+      demo: true,
+    });
+    return [
+      demo(process.pid, "node (zkserver)", 2, 4),
+      demo(4242, "python (demo)", 6, 3),
+      demo(5151, "browser (demo)", 12, 18),
+      demo(6161, "daemon (demo)", 1, 1),
+    ].slice(0, Math.max(1, limit));
+  }
+
+  killProcess(): never {
+    throw new ProcessControlError(501, "O provedor mock não encerra processos — use ZK_PLATFORM=windows|linux para dados reais.");
   }
 
   controlService(): never {

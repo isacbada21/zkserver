@@ -4,6 +4,7 @@ import { ServiceManager } from "../apps/ServiceManager";
 import { AppManager } from "../apps/AppManager";
 import { SystemSettings } from "../apps/SystemSettings";
 import { DeviceManager } from "../apps/DeviceManager";
+import { ProcessManager } from "../apps/ProcessManager";
 
 /**
  * REGISTRY DE APPS — fonte única da verdade da navegação.
@@ -76,6 +77,19 @@ export const APP_MANIFESTS: AppManifest[] = [
     status: "planned",
     etapa: "3",
     plannedFeatures: ["Histórico em gráficos (CPU, RAM, rede)", "Sensores térmicos por zona (big/mid/gpu…)", "Serviços systemd e alertas de temperatura"],
+  },
+  {
+    id: "processes",
+    label: "Processos",
+    description: "Processos reais: CPU/RAM por processo, PID e encerramento controlado.",
+    icon: "monitor",
+    accent: ["#fb923c", "#f87171"],
+    group: "Sistema",
+    apiModule: "system",
+    status: "ready",
+    etapa: "3",
+    plannedFeatures: [],
+    component: ProcessManager,
   },
   {
     id: "services",

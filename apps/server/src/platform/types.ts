@@ -1,11 +1,23 @@
 import type {
+  KillProcessResult,
   MetricSource,
+  ProcessInfo,
   ServiceAction,
   ServiceControlResult,
   ServiceInfo,
   ServiceStartupType,
   SystemMetrics,
 } from "@zkshared";
+
+export class ProcessControlError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ProcessControlError";
+  }
+}
 
 export class ServiceControlError extends Error {
   constructor(
@@ -33,4 +45,8 @@ export interface SystemProvider {
    * Erros esperados: ServiceControlError (400 validação, 403 crítico/permissão, 404 inexistente).
    */
   controlService(name: string, action: ServiceAction, startupType?: ServiceStartupType): ServiceControlResult;
+  /** Processos reais do host (somente leitura). CPU% é delta entre chamadas — 1ª = null. */
+  getProcesses(limit?: number): ProcessInfo[];
+  /** Encerra um processo após a guarda central (protegidos recusados). */
+  killProcess(pid: number): KillProcessResult;
 }

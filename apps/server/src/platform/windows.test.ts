@@ -5,7 +5,9 @@ import {
   diskPercent,
   parseBatteryOutput,
   parseNetstatTotals,
+  parseWin32Processes,
   parseWin32Services,
+  processCpuPercent,
   serviceErrorKind,
 } from "./windows.js";
 
@@ -92,6 +94,26 @@ describe("parseWin32Services", () => {
     assert.equal(list.length, 1);
     assert.equal(list[0]?.name, "W32Time");
     assert.equal(list[0]?.description, "W32Time");
+  });
+});
+
+describe("parseWin32Processes / processCpuPercent", () => {
+  it("parseia Get-Process JSON", () => {
+    const json = JSON.stringify([
+      { Id: 4242, ProcessName: "node", CPU: 12.5, WorkingSet64: 104857600 },
+      { Id: 0, ProcessName: "Idle", CPU: null, WorkingSet64: 0 },
+    ]);
+    const list = parseWin32Processes(json);
+    assert.equal(list.length, 1);
+    assert.deepEqual(list[0], { pid: 4242, name: "node", cpuSeconds: 12.5, memBytes: 104857600 });
+  });
+
+  it("calcula % da capacidade total e trata ausência de amostra", () => {
+    // 2s de CPU em 2s com 12 threads = 2/2/12 = 8,33%
+    const v = processCpuPercent(10, 12, 2, 12);
+    assert.ok(v !== null && Math.abs(v - 8.333) < 0.01);
+    assert.equal(processCpuPercent(null, 12, 2, 12), null);
+    assert.equal(processCpuPercent(12, 11, 2, 12), null);
   });
 });
 

@@ -46,6 +46,8 @@ No Windows as métricas são **simuladas** e a UI mostra o selo
       com histórico e restauração; intervalo de coleta é a 1ª config mutável real
 - [x] **Device Manager (ADB)** — dispositivos Android externos: listar aparelhos,
       apps instalados, abrir app e screenshot da tela via platform-tools embutido
+- [x] **Process Manager** — processos reais (CPU/RAM/PID) no Windows/Linux e
+      encerramento controlado com guarda de críticos + confirmação + auditoria
 - [ ] **Etapa 3** — apps um a um (Filmes, Arquivos, Fotos/Vídeos, Músicas,
       Aplicativos, Desenvolvimento, Monitoramento, Downloads, Backups, Bots)
 - [ ] **Etapa 4** — backend completo (APIs/módulos de cada app, banco)

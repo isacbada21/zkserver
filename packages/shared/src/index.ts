@@ -88,6 +88,25 @@ export interface ServiceControlResult {
   message: string;
 }
 
+export type ProcessState = "running" | "sleeping" | "zombie" | "unknown";
+
+export interface ProcessInfo {
+  pid: number;
+  name: string;
+  /** % da capacidade TOTAL de CPU (todas as threads). null = sem amostra anterior p/ delta. */
+  cpuPercent: number | null;
+  memPercent: number | null;
+  memBytes: number | null;
+  state: ProcessState;
+  demo?: boolean;
+}
+
+export interface KillProcessResult {
+  pid: number;
+  name: string;
+  message: string;
+}
+
 export interface AuditEntry {
   id: number;
   actor: string;

@@ -10,7 +10,9 @@ import type {
   AndroidDevice,
   AndroidDeviceInfo,
   LaunchAppResult,
+  KillProcessResult,
   MetricSource,
+  ProcessInfo,
   RuntimeInfo,
   ServiceAction,
   ServiceControlResult,
@@ -116,4 +118,11 @@ export const api = {
     }),
   deviceScreenshotUrl: (serial: string, bust: number) =>
     `/api/devices/${encodeURIComponent(serial)}/screenshot?t=${bust}`,
+  processes: (limit = 300) =>
+    request<{ source: MetricSource; processes: ProcessInfo[] }>(`/api/system/processes?limit=${limit}`),
+  killProcess: (pid: number) =>
+    request<KillProcessResult>(`/api/system/processes/${pid}/kill`, {
+      method: "POST",
+      body: JSON.stringify({ confirm: true }),
+    }),
 };

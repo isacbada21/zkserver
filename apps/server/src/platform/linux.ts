@@ -2,6 +2,9 @@ import fs from "node:fs";
 import os from "node:os";
 import { execFileSync } from "node:child_process";
 import type {
+  KillProcessResult,
+  ProcessInfo,
+  ProcessState,
   ServiceAction,
   ServiceControlResult,
   ServiceInfo,
@@ -9,8 +12,9 @@ import type {
   SystemMetrics,
   TempReading,
 } from "@zkshared";
-import { ServiceControlError, type SystemProvider } from "./types.js";
+import { ProcessControlError, ServiceControlError, type SystemProvider } from "./types.js";
 import { assertServiceControllable } from "../core/services-control.js";
+import { assertKillable } from "../core/process-guard.js";
 
 /**
  * Provider Linux real (Arch Linux ARM no S21+ e qualquer distro).
@@ -122,6 +126,64 @@ export class LinuxProvider implements SystemProvider {
     }
   }
 
+  getProcesses(limit = 200): ProcessInfo[] {
+    let entries: string[] = [];
+    try {
+      entries = fs.readdirSync("/proc").filter((e) => /^\d+$/.test(e));
+    } catch {
+      return [];
+    }
+    const now = Date.now();
+    const dtSec = this.prevProcAt === null ? 0 : (now - this.prevProcAt) / 1000;
+    const cores = Math.max(1, osCpus());
+    const totalMem = readMemInfo().MemTotal * 1024;
+    const stateMap: Record<string, ProcessState> = { R: "running", S: "sleeping", Z: "zombie" };
+    const nextTicks = new Map<number, number>();
+    const list: ProcessInfo[] = [];
+    for (const entry of entries) {
+      const statText = readFile(`/proc/${entry}/stat`);
+      if (!statText) continue;
+      const parsed = parseProcStat(statText);
+      if (!parsed) continue;
+      const ticks = parsed.utimeTicks + parsed.stimeTicks;
+      nextTicks.set(parsed.pid, ticks);
+      const statm = readFile(`/proc/${entry}/statm`).split(/\s+/);
+      const rssPages = Number(statm[1]);
+      const memBytes = Number.isFinite(rssPages) ? rssPages * LINUX_PAGE_BYTES : null;
+      list.push({
+        pid: parsed.pid,
+        name: parsed.name,
+        cpuPercent: procCpuPercent(this.prevProcTicks.get(parsed.pid) ?? null, ticks, dtSec, cores),
+        memPercent: memBytes !== null && totalMem > 0 ? (memBytes / totalMem) * 100 : null,
+        memBytes,
+        state: stateMap[parsed.stateChar] ?? "unknown",
+      });
+    }
+    this.prevProcTicks = nextTicks;
+    this.prevProcAt = now;
+    list.sort((a, b) => (b.cpuPercent ?? -1) - (a.cpuPercent ?? -1) || (b.memBytes ?? 0) - (a.memBytes ?? 0));
+    const safeLimit = Math.max(1, Math.min(1000, Math.floor(limit) || 200));
+    return list.slice(0, safeLimit);
+  }
+
+  killProcess(pid: number): KillProcessResult {
+    const statText = readFile(`/proc/${pid}/stat`);
+    const parsed = statText ? parseProcStat(statText) : null;
+    if (!parsed) throw new ProcessControlError(404, `Processo não encontrado: PID ${pid}`);
+    assertKillable({ pid, name: parsed.name, source: "linux", selfPid: process.pid });
+    try {
+      process.kill(pid, "SIGTERM");
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code === "ESRCH") throw new ProcessControlError(404, `Processo não encontrado: PID ${pid}`);
+      if (code === "EPERM") {
+        throw new ProcessControlError(403, `Permissão negada ao encerrar "${parsed.name}" (PID ${pid}). Rode o ZKSERVER como root ou ajuste permissões.`);
+      }
+      throw new ProcessControlError(500, `Falha ao encerrar "${parsed.name}" (PID ${pid}): ${err instanceof Error ? err.message : String(err)}`);
+    }
+    return { pid, name: parsed.name, message: `Sinal SIGTERM enviado para "${parsed.name}" (PID ${pid}).` };
+  }
+
   private cpuPercent(): number | null {
     const line = readFile("/proc/stat").split("\n").find((l) => l.startsWith("cpu ")) ?? "";
     const nums = line.split(/\s+/).slice(1).map(Number);
@@ -165,6 +227,8 @@ export class LinuxProvider implements SystemProvider {
   }
   private prevNetByName = new Map<string, { rx: number; tx: number }>();
   private prevNetAt = 0;
+  private prevProcTicks = new Map<number, number>();
+  private prevProcAt: number | null = null;
 }
 
 /** Parseia `systemctl show --property=...`: blocos separados por linha em branco, chave=valor. */
@@ -202,6 +266,39 @@ function errorDetail(err: unknown): string {
   const text = [e?.stdout, e?.stderr].filter(Boolean).map(String).join("\n").trim();
   return (text || e?.message || "erro desconhecido").split(/\r?\n/).filter(Boolean).slice(0, 3).join(" | ").slice(0, 400);
 }
+
+export interface ProcStatParsed {
+  pid: number;
+  name: string;
+  stateChar: string;
+  utimeTicks: number;
+  stimeTicks: number;
+}
+
+/** Parse de /proc/<pid>/stat — comm fica entre parênteses e pode conter espaços/parênteses. */
+export function parseProcStat(text: string): ProcStatParsed | null {
+  const open = text.indexOf("(");
+  const close = text.lastIndexOf(")");
+  if (open < 0 || close <= open) return null;
+  const pid = Number.parseInt(text.slice(0, open).trim(), 10);
+  if (!Number.isInteger(pid)) return null;
+  const fields = text.slice(close + 1).trim().split(/\s+/);
+  // fields[0]=state(3) ... fields[11]=utime(14), fields[12]=stime(15)
+  const utime = Number(fields[11]);
+  const stime = Number(fields[12]);
+  if (!Number.isFinite(utime) || !Number.isFinite(stime)) return null;
+  return { pid, name: text.slice(open + 1, close), stateChar: fields[0] ?? "?", utimeTicks: utime, stimeTicks: stime };
+}
+
+export function procCpuPercent(prevTicks: number | null, currTicks: number, dtSec: number, cores: number): number | null {
+  if (prevTicks === null || dtSec <= 0 || cores <= 0) return null;
+  const delta = currTicks - prevTicks;
+  if (delta < 0) return null;
+  const USER_HZ = 100;
+  return Math.max(0, Math.min(100, (delta / USER_HZ / dtSec / cores) * 100));
+}
+
+const LINUX_PAGE_BYTES = 4096;
 
 function readFile(p: string): string {
   try {

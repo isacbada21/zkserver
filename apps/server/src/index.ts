@@ -13,6 +13,7 @@ import { applicationsRoutes } from "./modules/applications.js";
 import { runtimesRoutes } from "./modules/runtimes.js";
 import { systemSettingsRoutes } from "./modules/system-settings.js";
 import { devicesRoutes } from "./modules/devices.js";
+import { processesRoutes } from "./modules/processes.js";
 import { getSetting } from "./db.js";
 
 async function main(): Promise<void> {
@@ -34,6 +35,7 @@ async function main(): Promise<void> {
   await app.register(runtimesRoutes);
   await app.register(systemSettingsRoutes, { provider, collector });
   await app.register(devicesRoutes);
+  await app.register(processesRoutes, { provider });
 
   const staticEnabled = serveStaticEnabled() && fs.existsSync(`${config.webDistDir}/index.html`);
   if (staticEnabled) {
