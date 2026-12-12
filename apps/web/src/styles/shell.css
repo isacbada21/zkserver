@@ -206,3 +206,41 @@
   border: 1px solid var(--border); color: var(--text); font-size: 12.5px; outline: none;
 }
 .svc-startup select:disabled { opacity: .45; }
+
+/* ---------- Application Manager ---------- */
+
+.btn.sm { padding: 7px 13px; font-size: 12px; }
+
+.am-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 20px; }
+.am-tabs button {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 9px 15px; border-radius: 99px;
+  border: 1px solid var(--border); background: var(--panel);
+  font-size: 13px; font-weight: 650; color: var(--muted);
+  transition: color .2s var(--ease), border-color .2s var(--ease), background .2s var(--ease);
+}
+.am-tabs button:hover { color: var(--text); border-color: var(--border-strong); }
+.am-tabs button.active {
+  color: var(--text);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--a1) 26%, transparent), color-mix(in srgb, var(--a2) 16%, transparent));
+  border-color: color-mix(in srgb, var(--a1) 38%, transparent);
+}
+.am-tab-phase { font-size: 9.5px; font-weight: 700; letter-spacing: .06em; color: var(--faint); border: 1px solid var(--border); border-radius: 99px; padding: 2px 7px; }
+
+.am-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.am-field { display: flex; flex-direction: column; gap: 7px; font-size: 12.5px; font-weight: 650; color: var(--muted); }
+.am-field-wide { grid-column: 1 / -1; }
+.am-input {
+  padding: 10px 13px; border-radius: 11px; width: 100%;
+  background: rgba(255,255,255,.05); border: 1px solid var(--border); color: var(--text);
+  font-size: 13.5px; font-family: inherit; outline: none;
+}
+.am-input:focus { border-color: var(--a1); }
+.am-input::placeholder { color: var(--faint); }
+textarea.am-input { resize: vertical; }
+.am-check { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--muted); font-weight: 600; align-self: end; padding-bottom: 10px; }
+.am-check input { width: 17px; height: 17px; accent-color: var(--a1); }
+
+.am-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.am-meta { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted); word-break: break-all; }
+.am-meta code { color: var(--text); font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 12px; }

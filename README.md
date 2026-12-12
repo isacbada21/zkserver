@@ -36,6 +36,11 @@ No Windows as métricas são **simuladas** e a UI mostra o selo
       (CPU/RAM/discos/rede/host pelas APIs do SO; bateria/temperaturas = indisponível
       quando ausentes), contrato com nulos honestos, testes `node:test`.
       Desenho da IA administradora híbrida em `docs/AI-ADMIN.md` (sem runtime ainda)
+- [x] **Service Manager** — serviços reais Windows/Linux (iniciar/parar/reiniciar/
+      inicialização), guarda de críticos e auditoria
+- [x] **Application Manager (Fase 1)** — cadastro/persistência de aplicações em
+      SQLite + detecção somente-leitura de runtimes (Node/Python/Java/Git/Docker/
+      adb/scrcpy/Waydroid). Execução de apps é a Fase 2; ambientes/Android, Fases 4–5
 - [ ] **Etapa 3** — apps um a um (Filmes, Arquivos, Fotos/Vídeos, Músicas,
       Aplicativos, Desenvolvimento, Monitoramento, Downloads, Backups, Bots)
 - [ ] **Etapa 4** — backend completo (APIs/módulos de cada app, banco)

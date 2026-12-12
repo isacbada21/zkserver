@@ -6,7 +6,7 @@ export type IconName =
   | "activity" | "download" | "archive" | "bot" | "sparkles" | "sliders"
   | "cpu" | "thermo" | "database" | "wifi" | "clock" | "battery"
   | "memory" | "harddrive" | "server" | "shield" | "smartphone"
-  | "check" | "x" | "play" | "monitor";
+  | "check" | "x" | "play" | "monitor" | "boxes";
 
 const PATHS: Record<IconName, ReactNode> = {
   home: (<><path d="M4 11.5 12 4l8 7.5" /><path d="M6.5 9.5V20h11V9.5" /><path d="M10 20v-5h4v5" /></>),
@@ -34,6 +34,7 @@ const PATHS: Record<IconName, ReactNode> = {
   shield: (<><path d="M12 3.5 5 6v5c0 4.6 3 7.8 7 9.5 4-1.7 7-4.9 7-9.5V6z" /><path d="m9 11.5 2 2 4-4" /></>),
   smartphone: (<><rect x="7" y="3" width="10" height="18" rx="2.5" /><path d="M11 18h2" /></>),
   monitor: (<><rect x="3.5" y="4.5" width="17" height="12" rx="2" /><path d="M9 20.5h6M12 16.5v4" /></>),
+  boxes: (<><path d="M12 3.2 20 7.4v9.2L12 20.8 4 16.6V7.4z" /><path d="M4 7.4 12 11.6l8-4.2M12 11.6v9.2" /></>),
   check: (<path d="m5 12.5 4.5 4.5L19 7.5" />),
   x: (<path d="M6 6l12 12M18 6L6 18" />),
   play: (<path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none" />),

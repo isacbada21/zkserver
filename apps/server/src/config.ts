@@ -16,6 +16,8 @@ export const config = {
     return serveStaticEnabled() ? 3000 : 3001;
   },
   dataDir: resolveFromRoot(process.env.ZK_DATA_DIR, "data"),
+  /** Raiz gerenciada das aplicações cadastradas (workingDir é sempre relativo a ela). */
+  appsDir: resolveFromRoot(process.env.ZK_APPS_DIR, "data/applications"),
   webDistDir: resolveFromRoot(process.env.ZK_WEB_DIST, "apps/web/dist"),
   platformMode: (process.env.ZK_PLATFORM ?? "auto").toLowerCase(),
 };

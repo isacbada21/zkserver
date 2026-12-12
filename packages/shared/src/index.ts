@@ -97,6 +97,60 @@ export interface AuditEntry {
   createdAt: string;
 }
 
+/* ---------- Application Manager (Fase 1: cadastro + persistência) ---------- */
+
+export type ApplicationTechnology =
+  | "node" | "python" | "java" | "binary" | "web" | "service" | "container" | "other";
+
+export type RestartPolicy = "never" | "on-failure" | "always";
+
+/** Registro de aplicação do usuário. Fase 1: apenas cadastro — execução chega na Fase 2. */
+export interface ApplicationRecord {
+  id: number;
+  name: string;
+  description: string;
+  technology: ApplicationTechnology;
+  version: string | null;
+  /** Relativo à raiz gerenciada (ZK_APPS_DIR) — nunca absoluto, nunca com "..". */
+  workingDir: string;
+  executable: string | null;
+  args: string[];
+  dependencies: string[];
+  autoStart: boolean;
+  restartPolicy: RestartPolicy;
+  config: Record<string, unknown>;
+  /** Fase 1 sempre "registered"; estados de execução são da Fase 2. */
+  state: "registered";
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ApplicationInput {
+  name?: string;
+  description?: string;
+  technology?: ApplicationTechnology;
+  version?: string | null;
+  workingDir?: string;
+  executable?: string | null;
+  args?: string[];
+  dependencies?: string[];
+  autoStart?: boolean;
+  restartPolicy?: RestartPolicy;
+  config?: Record<string, unknown>;
+}
+
+export type RuntimeId = "node" | "python" | "java" | "git" | "docker" | "adb" | "scrcpy" | "waydroid";
+
+/** Runtime/ferramenta detectado no host (somente leitura — instalar é Fase 3+). */
+export interface RuntimeInfo {
+  id: RuntimeId;
+  label: string;
+  available: boolean;
+  version: string | null;
+  path: string | null;
+  checkedAt: string;
+}
+
 export type MediaKind = "movie" | "photo" | "music";
 
 export interface MediaItem {

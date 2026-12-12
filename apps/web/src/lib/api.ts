@@ -1,12 +1,27 @@
 import type {
   AppModuleInfo,
+  ApplicationInput,
+  ApplicationRecord,
+  ApplicationTechnology,
   MetricSource,
+  RuntimeInfo,
   ServiceAction,
   ServiceControlResult,
   ServiceInfo,
   ServiceStartupType,
   SystemMetrics,
 } from "@zkshared";
+
+export const APPLICATION_TECHNOLOGY_LABELS: Record<ApplicationTechnology, string> = {
+  node: "Node.js",
+  python: "Python",
+  java: "Java",
+  binary: "Binário",
+  web: "Web",
+  service: "Serviço",
+  container: "Container",
+  other: "Outro",
+};
 
 /** Cliente da API REST. Em dev, o Vite faz proxy de /api para :3001. */
 
@@ -62,4 +77,16 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ value }),
     }),
+  applications: () => request<{ applications: ApplicationRecord[] }>("/api/applications"),
+  createApplication: (input: ApplicationInput) =>
+    request<{ application: ApplicationRecord }>("/api/applications", { method: "POST", body: JSON.stringify(input) }),
+  updateApplication: (id: number, input: ApplicationInput) =>
+    request<{ application: ApplicationRecord }>(`/api/applications/${id}`, { method: "PATCH", body: JSON.stringify(input) }),
+  deleteApplication: (id: number) =>
+    request<{ deleted: boolean; id: number; name: string }>(`/api/applications/${id}`, {
+      method: "DELETE",
+      body: JSON.stringify({ confirm: true }),
+    }),
+  runtimes: (refresh = false) =>
+    request<{ runtimes: RuntimeInfo[] }>(refresh ? "/api/runtimes?refresh=1" : "/api/runtimes"),
 };

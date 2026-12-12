@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import type { IconName } from "../components/icons";
 import { ServiceManager } from "../apps/ServiceManager";
+import { AppManager } from "../apps/AppManager";
 
 /**
  * REGISTRY DE APPS — fonte única da verdade da navegação.
@@ -146,6 +147,19 @@ export const APP_MANIFESTS: AppManifest[] = [
     status: "planned",
     etapa: "3",
     plannedFeatures: ["Álbuns, artistas e capas", "Playlists próprias", "Player com fila e controles"],
+  },
+  {
+    id: "appmanager",
+    label: "App Manager",
+    description: "Aplicações, ambientes, runtimes e dispositivos — cadastro e detecção (Fase 1).",
+    icon: "boxes",
+    accent: ["#34d399", "#38bdf8"],
+    group: "Ferramentas",
+    apiModule: "applications",
+    status: "ready",
+    etapa: "3",
+    plannedFeatures: [],
+    component: AppManager,
   },
   {
     id: "dev",

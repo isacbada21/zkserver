@@ -24,6 +24,22 @@ db.exec(`
     details TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
+  CREATE TABLE IF NOT EXISTS applications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    technology TEXT NOT NULL,
+    version TEXT,
+    working_dir TEXT NOT NULL DEFAULT '.',
+    executable TEXT,
+    args_json TEXT NOT NULL DEFAULT '[]',
+    dependencies_json TEXT NOT NULL DEFAULT '[]',
+    auto_start INTEGER NOT NULL DEFAULT 0,
+    restart_policy TEXT NOT NULL DEFAULT 'never',
+    config_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
 `);
 
 interface SettingRow {
