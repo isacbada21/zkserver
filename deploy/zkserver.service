@@ -1,0 +1,27 @@
+# ZKSERVER — unidade systemd (Etapa 6, Arch Linux ARM no Galaxy S21+)
+# Instalar:  sudo cp deploy/zkserver.service /etc/systemd/system/
+#            sudo systemctl daemon-reload && sudo systemctl enable --now zkserver
+# Requer: package nodejs; build web+server feitos (npm run build) em /opt/zkserver
+[Unit]
+Description=ZKSERVER — plataforma pessoal de servidor
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/zkserver
+Environment=ZK_DATA_DIR=/var/lib/zkserver
+Environment=ZK_WEB_DIST=/opt/zkserver/apps/web/dist
+Environment=ZK_PLATFORM=linux
+Environment=ZK_HOST=0.0.0.0
+Environment=ZK_PORT=3000
+EnvironmentFile=-/opt/zkserver/.env
+ExecStart=/usr/bin/node /opt/zkserver/apps/server/dist/server.cjs
+Restart=on-failure
+RestartSec=3
+# Limites suaves de recurso (o Exynos 2100 agradece)
+MemoryMax=600M
+CPUQuota=250%
+
+[Install]
+WantedBy=multi-user.target

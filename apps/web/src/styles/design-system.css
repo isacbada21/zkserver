@@ -1,0 +1,116 @@
+/* Design system ZKSERVER — tokens + componentes base.
+   O accent é trocado via html[data-accent] (persistido em /api/settings). */
+
+html[data-accent="violet"] { --a1: #a78bfa; --a2: #22d3ee; }
+html[data-accent="cyan"]   { --a1: #38bdf8; --a2: #818cf8; }
+html[data-accent="emerald"]{ --a1: #34d399; --a2: #22d3ee; }
+html[data-accent="amber"]  { --a1: #fbbf24; --a2: #fb7185; }
+html[data-accent="rose"]   { --a1: #fb7185; --a2: #a78bfa; }
+
+:root {
+  --bg: #05070d;
+  --panel: rgba(255, 255, 255, 0.045);
+  --panel-strong: rgba(255, 255, 255, 0.08);
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --text: #f2f4fa;
+  --muted: #9aa3b5;
+  --faint: #646e82;
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --danger: #fb7185;
+  --radius: 18px;
+  --radius-sm: 12px;
+  --font: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", sans-serif;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; }
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  color: var(--text);
+  background:
+    radial-gradient(1100px 600px at 85% -10%, color-mix(in srgb, var(--a1) 16%, transparent), transparent 60%),
+    radial-gradient(900px 550px at -10% 110%, color-mix(in srgb, var(--a2) 12%, transparent), transparent 55%),
+    var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+button { font-family: inherit; color: inherit; background: none; border: none; cursor: pointer; }
+a { color: inherit; }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,.14); border-radius: 99px; border: 3px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* ---------- componentes base ---------- */
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px;
+  backdrop-filter: blur(14px);
+  transition: border-color .25s var(--ease), transform .25s var(--ease), background .25s var(--ease);
+}
+.card.hoverable:hover { border-color: var(--border-strong); transform: translateY(-2px); background: var(--panel-strong); }
+
+.badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11px; font-weight: 600; letter-spacing: .04em;
+  padding: 4px 10px; border-radius: 99px;
+  border: 1px solid var(--border); color: var(--muted);
+  background: rgba(255,255,255,.04); white-space: nowrap;
+}
+.badge.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
+.badge.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
+.badge.demo { color: #fbbf24; border-color: rgba(251,191,36,.45); background: rgba(251,191,36,.08); }
+.badge.accent { color: var(--a1); border-color: color-mix(in srgb, var(--a1) 40%, transparent); }
+
+.btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 9px 16px; border-radius: 99px;
+  border: 1px solid var(--border-strong);
+  background: var(--panel-strong);
+  font-size: 13px; font-weight: 600;
+  transition: transform .2s var(--ease), border-color .2s var(--ease);
+}
+.btn:hover { transform: translateY(-1px); border-color: var(--a1); }
+.btn.primary { background: linear-gradient(120deg, var(--a1), var(--a2)); color: #060810; border: none; }
+
+.icon-orb {
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 16px; color: #fff;
+  box-shadow: 0 8px 24px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.35);
+  flex: none;
+}
+
+.meter { height: 8px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; }
+.meter > i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--a1), var(--a2)); transition: width .6s var(--ease); }
+
+.gauge { display: block; margin: 0 auto; }
+.gauge .track { stroke: rgba(255,255,255,.09); }
+.gauge .value { stroke: url(#gaugeGrad); transition: stroke-dashoffset .7s var(--ease); }
+
+.widget-title { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); margin-bottom: 14px; }
+.widget-title svg { color: var(--a1); }
+.widget-big { font-size: 30px; font-weight: 750; letter-spacing: -.02em; line-height: 1.05; }
+.widget-sub { color: var(--muted); font-size: 12.5px; margin-top: 6px; }
+
+.kv-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.05); font-size: 13px; }
+.kv-row:last-child { border-bottom: none; }
+.kv-row .k { color: var(--muted); }
+.kv-row .v { font-weight: 600; text-align: right; }
+
+.dot { width: 8px; height: 8px; border-radius: 99px; display: inline-block; flex: none; }
+.dot.running { background: var(--ok); box-shadow: 0 0 8px color-mix(in srgb, var(--ok) 60%, transparent); }
+.dot.stopped { background: var(--faint); }
+.dot.unknown { background: var(--warn); }
+
+.skeleton { border-radius: var(--radius); border: 1px solid var(--border); background: linear-gradient(110deg, rgba(255,255,255,.03) 40%, rgba(255,255,255,.08) 50%, rgba(255,255,255,.03) 60%); background-size: 200% 100%; animation: shimmer 1.4s infinite; min-height: 150px; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+
+.empty-note { color: var(--muted); font-size: 13px; padding: 10px 0; }

@@ -1,0 +1,73 @@
+import type { ServiceInfo, SystemMetrics } from "@zkshared";
+import type { SystemProvider } from "./types.js";
+
+const GB = 1024 ** 3;
+
+/** Provider de desenvolvimento (Windows): valores plausíveis, SEMPRE rotulados mock. */
+export class MockProvider implements SystemProvider {
+  readonly source = "mock" as const;
+  private readonly startedAt = Date.now();
+
+  getMetrics(): SystemMetrics {
+    const t = (Date.now() - this.startedAt) / 1000;
+    const wave = (amp: number, period: number, phase = 0) => Math.sin(t / period + phase);
+    const cpu = clamp(24 + wave(11, 23) + wave(5, 4.7, 2), 3, 94);
+    const memPct = clamp(52 + wave(6, 61, 1), 20, 88);
+    const totalMem = 8 * GB;
+    const usedMem = (totalMem * memPct) / 100;
+    const totalDisk = 128 * GB;
+    const usedDisk = 63.4 * GB;
+    const netBase = Math.max(0.05, 1.6 + wave(1.1, 17) + wave(0.5, 5.3, 3));
+    return {
+      timestamp: new Date().toISOString(),
+      source: this.source,
+      cpu: { percent: round1(cpu), cores: 8, loadAvg: [round2(cpu / 38), round2(cpu / 55), round2(cpu / 80)] },
+      memory: {
+        totalBytes: totalMem,
+        usedBytes: Math.round(usedMem),
+        freeBytes: Math.round(totalMem - usedMem),
+        percent: round1(memPct),
+      },
+      temps: [
+        { label: "Big cores", celsius: round1(44 + wave(3, 29)) },
+        { label: "GPU (Mali-G78)", celsius: round1(41 + wave(2.4, 37, 1)) },
+        { label: "Bateria", celsius: round1(31 + wave(0.8, 120)) },
+      ],
+      storage: {
+        totalBytes: totalDisk,
+        usedBytes: usedDisk,
+        freeBytes: totalDisk - usedDisk,
+        percent: round1((usedDisk / totalDisk) * 100),
+        mount: "demo://simulado",
+      },
+      network: {
+        rxBytesPerSec: Math.round(netBase * 1024 * 1024),
+        txBytesPerSec: Math.round(netBase * 0.62 * 1024 * 1024),
+        interfaces: [
+          { name: "wlan0 (demo)", rxBytesPerSec: Math.round(netBase * 1024 * 1024), txBytesPerSec: Math.round(netBase * 0.62 * 1024 * 1024) },
+        ],
+      },
+      uptimeSec: Math.floor(3 * 86400 + 7 * 3600 + t),
+      battery: { percent: 78, charging: true, status: "Carregando (demo)" },
+    };
+  }
+
+  listServices(): ServiceInfo[] {
+    return [
+      { name: "zkserver", description: "ZKSERVER (API + web)", state: "running", demo: true },
+      { name: "sshd", description: "SSH (acesso/recuperação)", state: "running", demo: true },
+      { name: "tailscaled", description: "Tailscale (acesso remoto)", state: "stopped", demo: true },
+      { name: "openvscode", description: "OpenVSCode Server (opcional)", state: "stopped", demo: true },
+    ];
+  }
+}
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, v));
+}
+function round1(v: number): number {
+  return Math.round(v * 10) / 10;
+}
+function round2(v: number): number {
+  return Math.round(v * 100) / 100;
+}

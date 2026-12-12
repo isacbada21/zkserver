@@ -1,0 +1,20 @@
+{
+  "name": "zkserver",
+  "private": true,
+  "version": "0.1.0",
+  "description": "ZKSERVER — plataforma pessoal de servidor (web OS) para Galaxy S21+ / Arch Linux ARM, desenvolvida no Windows.",
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "npm run build --workspace=@zkserver/web && npm run build --workspace=@zkserver/server",
+    "start": "node scripts/start.mjs",
+    "typecheck": "npm run typecheck --workspace=@zkserver/web && npm run typecheck --workspace=@zkserver/server"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
