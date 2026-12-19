@@ -151,16 +151,11 @@ sudo systemctl enable --now zkserver
 
 ## 📸 Capturas de tela
 
-> Em breve: capturas reais da interface rodando no aparelho.
-> Nenhuma imagem fictícia é usada como se fosse o sistema real.
+![Início do ZK Server](docs/screenshots/home.jpeg)
 
-<!--
-Quando as capturas reais estiverem em docs/screenshots/, descomentar:
+_Home do ZK Server rodando no Windows: widgets reais de CPU, memória, armazenamento, rede e serviços, com o launcher de apps._
 
-| Início | Monitoramento | Serviços |
-|---|---|---|
-| ![Início](docs/screenshots/home.png) | ![Monitoramento](docs/screenshots/monitor.png) | ![Serviços](docs/screenshots/services.png) |
--->
+> Novas capturas (App Manager, Serviços, MCP) serão adicionadas aqui conforme forem geradas no aparelho.
 
 ## 📚 Documentação
 
