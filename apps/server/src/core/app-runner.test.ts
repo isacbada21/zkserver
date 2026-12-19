@@ -65,4 +65,37 @@ describe("AppRunner (Fase 2)", () => {
       (err: unknown) => (err as { status?: number }).status === 400,
     );
   });
+
+  it("reinicia sozinho com restartPolicy on-failure e para ao cancelar", async () => {
+    fs.mkdirSync(config.appsDir, { recursive: true });
+    const runner = new AppRunner();
+    const rec = record({
+      id: 9902,
+      restartPolicy: "on-failure",
+      args: ["-e", "console.log('vai cair'); setTimeout(() => process.exit(1), 100)"],
+    });
+    runner.start(rec);
+    await new Promise((r) => setTimeout(r, 1600));
+    const logs = runner.getLogs(rec.id);
+    assert.ok(logs.some((l) => /reiniciando em \d+s/.test(l.text)), `logs: ${JSON.stringify(logs)}`);
+    runner.cancel(rec.id);
+    const antes = runner.getLogs(rec.id).length;
+    await new Promise((r) => setTimeout(r, 2200));
+    assert.equal(runner.getLogs(rec.id).length, antes, "não deveria reiniciar depois do cancel");
+  });
+
+  it("parada do usuário nunca reinicia, mesmo com restartPolicy always", async () => {
+    fs.mkdirSync(config.appsDir, { recursive: true });
+    const runner = new AppRunner();
+    const rec = record({
+      id: 9903,
+      restartPolicy: "always",
+      args: ["-e", "setTimeout(() => {}, 30000)"],
+    });
+    runner.start(rec);
+    await runner.stop(rec.id, rec.name);
+    await new Promise((r) => setTimeout(r, 1300));
+    assert.equal(runner.snapshot(rec).state, "stopped");
+    assert.ok(!runner.getLogs(rec.id).some((l) => l.text.includes("reiniciando")));
+  });
 });

@@ -40,14 +40,27 @@ interface LastExit {
 
 const MAX_LOG_LINES = 500;
 const STOP_GRACE_MS = 5000;
+/** Backoff do reinício automático: 1s, 2s, 4s… limitado a 30s. */
+const RESTART_BASE_MS = 1000;
+const RESTART_MAX_MS = 30_000;
+/** Depois deste tempo rodando, a contagem de tentativas de reinício zera. */
+const RESTART_RESET_MS = 60_000;
+/** Após N reinícios seguidos com falha, desiste (evita loop de crash no telefone). */
+const RESTART_MAX_ATTEMPTS = 10;
 
 export class AppRunner {
   private running = new Map<number, RunningEntry>();
   private logs = new Map<number, ApplicationLogLine[]>();
   private lastExit = new Map<number, LastExit>();
   private everStarted = new Set<number>();
+  /** Registro mais recente por app, necessário para reiniciar com a mesma config. */
+  private records = new Map<number, ApplicationRecord>();
+  /** Apps parados pelo usuário: nunca reiniciar automaticamente. */
+  private stopping = new Set<number>();
+  private restartTimers = new Map<number, ReturnType<typeof setTimeout>>();
+  private restartAttempts = new Map<number, number>();
 
-  start(record: ApplicationRecord): { pid: number; startedAt: Date } {
+  start(record: ApplicationRecord, fromRestart = false): { pid: number; startedAt: Date } {
     if (this.running.has(record.id)) {
       throw new AppRunnerError(409, `Aplicação "${record.name}" já está em execução`);
     }
@@ -59,6 +72,17 @@ export class AppRunner {
     }
     const cwd = this.resolveCwd(record);
     const extraEnv = this.extraEnv(record);
+
+    // Reinício manual cancela reinício pendente e zera as tentativas.
+    if (!fromRestart) this.restartAttempts.delete(record.id);
+    this.stopping.delete(record.id);
+    const pendente = this.restartTimers.get(record.id);
+    if (pendente) {
+      clearTimeout(pendente);
+      this.restartTimers.delete(record.id);
+    }
+    this.records.set(record.id, record);
+    const startedAt = new Date();
 
     const child = spawn(record.executable, record.args, {
       cwd,
@@ -86,6 +110,7 @@ export class AppRunner {
       this.lastExit.set(record.id, { code, signal, at: new Date() });
       this.appendLog(record.id, "system", `encerrado code=${code ?? "?"} signal=${signal ?? "-"}`);
       resolveExit({ code, signal });
+      this.maybeRestart(record.id, code, signal, startedAt);
     });
 
     if (child.pid === undefined) {
@@ -97,12 +122,20 @@ export class AppRunner {
     child.stdout?.on("data", (chunk: Buffer) => this.appendChunk(record.id, "stdout", chunk));
     child.stderr?.on("data", (chunk: Buffer) => this.appendChunk(record.id, "stderr", chunk));
 
-    const entry: RunningEntry = { child, pid: child.pid, startedAt: new Date(), exitPromise };
+    const entry: RunningEntry = { child, pid: child.pid, startedAt, exitPromise };
     this.running.set(record.id, entry);
     return { pid: child.pid, startedAt: entry.startedAt };
   }
 
   async stop(appId: number, name: string): Promise<void> {
+    // Parada do usuário: cancela reinício pendente e impede reinício automático.
+    this.stopping.add(appId);
+    this.restartAttempts.delete(appId);
+    const timer = this.restartTimers.get(appId);
+    if (timer) {
+      clearTimeout(timer);
+      this.restartTimers.delete(appId);
+    }
     const entry = this.running.get(appId);
     if (!entry) throw new AppRunnerError(404, `Aplicação "${name}" não está em execução`);
     entry.child.kill("SIGTERM");
@@ -117,6 +150,52 @@ export class AppRunner {
         new Promise((res) => setTimeout(() => res(false), 3000)),
       ]);
     }
+  }
+
+  /** Cancela reinício pendente e esquece o app (ex.: removido do cadastro). */
+  cancel(appId: number): void {
+    const timer = this.restartTimers.get(appId);
+    if (timer) clearTimeout(timer);
+    this.restartTimers.delete(appId);
+    this.restartAttempts.delete(appId);
+    this.records.delete(appId);
+    this.stopping.delete(appId);
+  }
+
+  /**
+   * Reinicia conforme a política do app (never / on-failure / always).
+   * Parada pedida pelo usuário nunca reinicia. Backoff crescente até 30s e
+   * desiste após RESTART_MAX_ATTEMPTS seguidos (o log diz o motivo).
+   */
+  private maybeRestart(appId: number, code: number | null, signal: NodeJS.Signals | null, startedAt: Date): void {
+    const record = this.records.get(appId);
+    if (!record || this.stopping.has(appId)) return;
+    const cleanExit = code === 0;
+    if (record.restartPolicy === "never") return;
+    if (record.restartPolicy === "on-failure" && cleanExit) return;
+
+    let attempts = this.restartAttempts.get(appId) ?? 0;
+    // Se rodou bastante antes de cair, considera que o problema não é um loop.
+    if (Date.now() - startedAt.getTime() >= RESTART_RESET_MS) attempts = 0;
+    if (attempts >= RESTART_MAX_ATTEMPTS) {
+      this.appendLog(appId, "system", `limite de ${RESTART_MAX_ATTEMPTS} reinícios seguidos atingido - desistindo (política ${record.restartPolicy})`);
+      return;
+    }
+    attempts += 1;
+    this.restartAttempts.set(appId, attempts);
+    const delay = Math.min(RESTART_BASE_MS * 2 ** (attempts - 1), RESTART_MAX_MS);
+    this.appendLog(appId, "system", `reiniciando em ${Math.round(delay / 1000)}s (política ${record.restartPolicy}, tentativa ${attempts})`);
+    const timer = setTimeout(() => {
+      this.restartTimers.delete(appId);
+      if (this.stopping.has(appId) || this.running.has(appId)) return;
+      try {
+        this.start(record, true);
+      } catch (err) {
+        this.appendLog(appId, "system", `falha ao reiniciar: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }, delay);
+    timer.unref?.();
+    this.restartTimers.set(appId, timer);
   }
 
   async restart(record: ApplicationRecord): Promise<{ pid: number; startedAt: Date }> {

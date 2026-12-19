@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { ServerIdentity } from "@zkshared";
 import { Icon } from "../components/icons";
 import { SourceBadge } from "../components/ui";
 import { Home, type HomeProps } from "../apps/Home";
@@ -7,6 +8,7 @@ import { APP_GROUPS, APP_MANIFESTS, getManifest, type AppManifest } from "../con
 import { DEFAULT_HOME_LAYOUT, normalizeLayout, type WidgetDef } from "../config/home";
 import { useMetrics } from "../hooks/useMetrics";
 import { api } from "../lib/api";
+import { SetupWelcome } from "./SetupWelcome";
 
 const ACCENTS = ["violet", "cyan", "emerald", "amber", "rose"] as const;
 type Accent = (typeof ACCENTS)[number];
@@ -28,6 +30,9 @@ export function Shell() {
   const [layout, setLayout] = useState<WidgetDef[]>(DEFAULT_HOME_LAYOUT);
   const [accent, setAccent] = useState<Accent>("violet");
   const [enabledIds, setEnabledIds] = useState<Set<string> | null>(null);
+  const [identity, setIdentity] = useState<ServerIdentity | null>(null);
+  const [setupNeeded, setSetupNeeded] = useState(false);
+  const [identityReady, setIdentityReady] = useState(false);
   const { current, services, history, error, loading } = useMetrics();
 
   useEffect(() => {
@@ -39,6 +44,31 @@ export function Shell() {
   useEffect(() => {
     document.documentElement.dataset.accent = accent;
   }, [accent]);
+
+  // Identidade do servidor: no primeiro acesso (nada salvo) abre a tela de boas-vindas.
+  useEffect(() => {
+    let alive = true;
+    const load = () =>
+      api
+        .identity()
+        .then((r) => {
+          if (!alive) return;
+          setIdentity(r.identity);
+          setSetupNeeded(!r.configured);
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          if (alive) setIdentityReady(true);
+        });
+    void load();
+    // atualização feita no Centro de Configurações reflete aqui na hora
+    const onChange = () => void load();
+    window.addEventListener("zk:identity-changed", onChange);
+    return () => {
+      alive = false;
+      window.removeEventListener("zk:identity-changed", onChange);
+    };
+  }, []);
 
   // Personalização persistida (Etapa 2): layout da home + accent + apps ativos.
   useEffect(() => {
@@ -80,6 +110,22 @@ export function Shell() {
   const manifest = getManifest(route);
   const isEnabled = (m: AppManifest) => m.core === true || enabledIds === null || enabledIds.has(m.id);
 
+  // Primeiro acesso: só a tela de identidade, sem o shell atrás.
+  if (!identityReady) return null;
+  if (setupNeeded) {
+    return (
+      <SetupWelcome
+        onDone={(id) => {
+          setIdentity(id);
+          setSetupNeeded(false);
+        }}
+      />
+    );
+  }
+
+  const serverName = identity?.serverName ?? "ZKSERVER";
+  const adminName = identity?.adminName ?? "Administrador";
+
   const homeProps: HomeProps = {
     metrics: current,
     services,
@@ -99,7 +145,7 @@ export function Shell() {
         <div className="brand">
           <div className="brand-mark">ZK</div>
           <div className="brand-text">
-            <div className="brand-name">ZKSERVER</div>
+            <div className="brand-name">{serverName}</div>
             <div className="brand-sub">Personal Server</div>
           </div>
         </div>
@@ -138,11 +184,11 @@ export function Shell() {
             ))}
           </div>
           <div className="owner-chip">
-            <span className="avatar">I</span>
+            <span className="avatar">{adminName.charAt(0).toUpperCase()}</span>
             <span className="owner-texts">
-              <span className="owner-name">Isac</span>
+              <span className="owner-name">{adminName}</span>
               <br />
-              <span className="owner-sub">Owner · login na Etapa 5</span>
+              <span className="owner-sub">Administrador · login na Etapa 5</span>
             </span>
           </div>
         </div>
@@ -152,9 +198,9 @@ export function Shell() {
       <div className="main-col">
         <header className="topbar">
           <span className="topbar-brand-mobile">
-            <span className="brand-mark" style={{ width: 34, height: 34, fontSize: 13 }}>ZK</span> ZKSERVER
+            <span className="brand-mark" style={{ width: 34, height: 34, fontSize: 13 }}>ZK</span> {serverName}
           </span>
-          <span className="topbar-title">{manifest?.label ?? "ZKSERVER"}</span>
+          <span className="topbar-title">{manifest?.label ?? serverName}</span>
           <div className="topbar-right">
             <SourceBadge source={current?.source ?? null} />
             <TopClock />

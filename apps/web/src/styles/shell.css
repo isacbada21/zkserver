@@ -283,3 +283,31 @@ textarea.am-input { resize: vertical; }
   .set-cats button { width: auto; }
   .set-cat-count { margin-left: 2px; }
 }
+
+/* ---------- primeiro acesso (identidade do servidor) ---------- */
+.setup-welcome {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(900px 500px at 20% -10%, color-mix(in srgb, var(--a1) 18%, transparent), transparent),
+    radial-gradient(700px 400px at 100% 110%, color-mix(in srgb, var(--a2) 14%, transparent), transparent),
+    var(--bg, #07090f);
+}
+.setup-card {
+  width: min(460px, 100%);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 34px 32px 30px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .45);
+}
+.setup-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; }
+.setup-brand-text { font-weight: 800; letter-spacing: .02em; }
+.setup-card h1 { margin: 0 0 8px; font-size: 26px; letter-spacing: -.02em; }
+.setup-sub { color: var(--muted); font-size: 14px; line-height: 1.6; margin: 0 0 24px; }
+.setup-field { display: grid; gap: 7px; margin-bottom: 16px; font-size: 13px; font-weight: 600; }
+.setup-field .am-input { width: 100%; }
+.setup-error { color: var(--danger); font-size: 13px; margin: 0 0 12px; }
+.setup-btn { width: 100%; margin-top: 6px; }

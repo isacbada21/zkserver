@@ -5,6 +5,7 @@ import { AppManager } from "../apps/AppManager";
 import { SystemSettings } from "../apps/SystemSettings";
 import { DeviceManager } from "../apps/DeviceManager";
 import { ProcessManager } from "../apps/ProcessManager";
+import { McpPanel } from "../apps/McpPanel";
 
 /**
  * REGISTRY DE APPS — fonte única da verdade da navegação.
@@ -238,6 +239,19 @@ export const APP_MANIFESTS: AppManifest[] = [
     status: "planned",
     etapa: "3",
     plannedFeatures: ["Agendar tarefas com intervalo", "Ações: ping, limpeza, backup", "Histórico de execuções"],
+  },
+  {
+    id: "mcp",
+    label: "MCP",
+    description: "Administração do servidor por agentes de IA (Model Context Protocol): endereço, ferramentas e agentes conectados.",
+    icon: "bot",
+    accent: ["#a78bfa", "#22d3ee"],
+    group: "Inteligência",
+    apiModule: "mcp",
+    status: "ready",
+    etapa: "3",
+    plannedFeatures: [],
+    component: McpPanel,
   },
   {
     id: "jarvis",

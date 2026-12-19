@@ -323,6 +323,43 @@ export interface AuthMe {
   csrfToken: string;
 }
 
+/* ---------- Identidade do servidor (personalização inicial) ---------- */
+
+/** Nomes escolhidos no primeiro acesso e reutilizados em toda a interface. */
+export interface ServerIdentity {
+  adminName: string;
+  serverName: string;
+}
+
+/* ---------- MCP (administração por agentes de IA) ---------- */
+
+export interface McpToolInfo {
+  name: string;
+  description: string;
+}
+
+export interface McpAgentInfo {
+  name: string;
+  version: string | null;
+  ip: string;
+  firstSeen: string;
+  lastSeen: string;
+  calls: number;
+}
+
+export interface McpStatus {
+  enabled: boolean;
+  endpoint: string;
+  /** Endereço utilizável na rede local (quando detectável). */
+  address: string | null;
+  /** Endereço local sem token (agentes rodando na mesma máquina). */
+  localAddress: string;
+  tokenRequiredForRemote: boolean;
+  tools: McpToolInfo[];
+  agents: McpAgentInfo[];
+  service: { state: "online" | "offline"; pid: number; startedAt: string; uptimeSec: number };
+}
+
 /* ---------- IA administradora (Etapa 7 — somente contrato nesta fase) ---------- */
 
 /** Modo de operação da IA: modelo local, API comercial ou híbrido com escalonamento. */

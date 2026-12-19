@@ -220,6 +220,7 @@ export async function applicationsRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(409).send({ error: `Aplicação "${existing.name}" está em execução — pare-a antes de remover` });
     }
     db.prepare("DELETE FROM applications WHERE id = ?").run(id);
+    appRunner.cancel(id);
     appendAudit("local", "application.delete", existing.name, `technology=${existing.technology}`);
     return { deleted: true, id, name: existing.name };
   });

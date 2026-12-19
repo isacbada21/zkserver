@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type {
   CapabilitiesResponse,
+  ServerIdentity,
   SettingCategoryId,
   SettingDescriptor,
   SettingHistoryEntry,
@@ -42,6 +43,9 @@ export function SystemSettings() {
   const [query, setQuery] = useState("");
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [confirmRestoreId, setConfirmRestoreId] = useState<number | null>(null);
+  const [identity, setIdentity] = useState<ServerIdentity | null>(null);
+  const [idDraft, setIdDraft] = useState({ adminName: "", serverName: "" });
+  const [idBusy, setIdBusy] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -60,7 +64,31 @@ export function SystemSettings() {
 
   useEffect(() => {
     void load();
+    api
+      .identity()
+      .then((r) => {
+        setIdentity(r.identity);
+        if (r.identity) setIdDraft({ adminName: r.identity.adminName, serverName: r.identity.serverName });
+      })
+      .catch(() => undefined);
   }, []);
+
+  async function saveIdentity() {
+    setIdBusy(true);
+    setBanner(null);
+    try {
+      const r = await api.saveIdentity({ adminName: idDraft.adminName.trim(), serverName: idDraft.serverName.trim() });
+      setIdentity(r.identity);
+      setIdDraft(r.identity);
+      setBanner({ ok: true, text: "Identidade do servidor atualizada." });
+      // reflete na hora na sidebar/topbar
+      window.dispatchEvent(new Event("zk:identity-changed"));
+    } catch (e) {
+      setBanner({ ok: false, text: e instanceof Error ? e.message : "falha ao salvar identidade" });
+    } finally {
+      setIdBusy(false);
+    }
+  }
 
   const category = useMemo(
     () => caps?.categories.find((c) => c.id === selectedCat) ?? caps?.categories[0] ?? null,
@@ -125,6 +153,49 @@ export function SystemSettings() {
         Descoberta real deste host — o que está indisponível aparece como indisponível, nunca como zero. Alterações
         passam pelo motor de configurações (validação → aplicação → histórico) e ficam registradas.
       </p>
+
+      <Card hoverable={false}>
+        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 6 }}>
+          <b style={{ fontSize: 15 }}>Identidade do servidor</b>
+          <Badge tone="accent">personalização</Badge>
+        </div>
+        <p className="widget-sub" style={{ margin: "0 0 10px" }}>
+          Nomes usados no painel e na identificação do servidor. Não é cadastro nem login.
+        </p>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+          <input
+            className="am-input"
+            style={{ width: 180 }}
+            value={idDraft.adminName}
+            maxLength={40}
+            placeholder="Administrador"
+            aria-label="Nome do administrador"
+            onChange={(e) => setIdDraft((d) => ({ ...d, adminName: e.target.value }))}
+          />
+          <input
+            className="am-input"
+            style={{ width: 220 }}
+            value={idDraft.serverName}
+            maxLength={40}
+            placeholder="Nome do servidor"
+            aria-label="Nome do servidor"
+            onChange={(e) => setIdDraft((d) => ({ ...d, serverName: e.target.value }))}
+          />
+          <button
+            className="btn sm primary"
+            disabled={idBusy || idDraft.adminName.trim().length === 0 || idDraft.serverName.trim().length === 0}
+            onClick={() => void saveIdentity()}
+          >
+            {idBusy ? "Salvando…" : "Salvar nomes"}
+          </button>
+          {identity ? (
+            <span className="widget-sub" style={{ margin: 0 }}>
+              atual: <b style={{ color: "var(--text)" }}>{identity.adminName}</b> · {identity.serverName}
+            </span>
+          ) : null}
+        </div>
+      </Card>
+      <div style={{ height: 14 }} />
 
       {banner ? (
         <>

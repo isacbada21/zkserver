@@ -24,6 +24,7 @@ export const APP_IDS = [
   "downloads",
   "backups",
   "automations",
+  "mcp",
   "jarvis",
   "settings",
 ] as const;

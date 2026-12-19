@@ -21,6 +21,8 @@ import type {
   ServiceInfo,
   ServiceStartupType,
   SettingHistoryEntry,
+  ServerIdentity,
+  McpStatus,
   SystemMetrics,
 } from "@zkshared";
 
@@ -83,6 +85,13 @@ export const api = {
       body: JSON.stringify(body),
     }),
   apps: () => request<AppsResponse>("/api/apps"),
+  identity: () => request<{ configured: boolean; identity: ServerIdentity | null }>("/api/identity"),
+  saveIdentity: (identity: ServerIdentity) =>
+    request<{ configured: boolean; identity: ServerIdentity }>("/api/identity", {
+      method: "PUT",
+      body: JSON.stringify(identity),
+    }),
+  mcpStatus: () => request<McpStatus>("/api/mcp/status"),
   settings: () => request<SettingsResponse>("/api/settings"),
   saveSetting: (key: string, value: unknown) =>
     request<SettingsResponse>(`/api/settings/${encodeURIComponent(key)}`, {
